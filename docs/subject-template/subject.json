@@ -1,0 +1,24 @@
+{
+  "id": "eh",
+  "code": "EH",
+  "name": "Ethical Hacking",
+  "description": "MCA Semester 3 · Units 1 to 5",
+  "order": 2,
+  "status": "live",
+  "units": {
+    "1": "Unit 1 name",
+    "2": "Unit 2 name"
+  },
+  "sections": [
+    {
+      "id": "theory",
+      "name": "Theory",
+      "description": "Unit-wise MCQ tests and a full mock test",
+      "tests": [
+        { "id": "eh-u1", "set": "u1", "unit": 1, "title": "Unit 1 · Unit 1 name", "minutes": 60 },
+        { "id": "eh-u2", "set": "u2", "unit": 2, "title": "Unit 2 · Unit 2 name", "minutes": 60 },
+        { "id": "eh-mock", "set": "mock", "unit": null, "title": "Full Mock Test · All Units", "minutes": 60 }
+      ]
+    }
+  ]
+}

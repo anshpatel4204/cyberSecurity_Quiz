@@ -1,0 +1,35 @@
+/* auth.css: login / register page */
+.auth { min-height: 100vh; display: grid; grid-template-columns: 1.05fr 1fr; }
+.auth-hero {
+  background: linear-gradient(150deg, #1b2f8f 0%, #2c56e8 55%, #4f7bff 100%);
+  color: #fff; padding: 48px 56px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.auth-hero .brand { color: #fff; }
+.auth-hero .brand small { color: rgba(255, 255, 255, .75); }
+.auth-hero h1 { font-size: 2.2rem; margin: 0 0 12px; max-width: 460px; }
+.auth-hero p { color: rgba(255, 255, 255, .85); max-width: 440px; font-size: 1.02rem; }
+.auth-hero ul { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 12px; }
+.auth-hero li { display: flex; gap: 10px; align-items: flex-start; color: rgba(255, 255, 255, .92); }
+.auth-hero li::before { content: "✓"; flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .18); font-size: .75rem; font-weight: 700; margin-top: 1px; }
+.auth-hero .fine { font-size: .8rem; color: rgba(255, 255, 255, .7); }
+.auth-panel { display: grid; place-items: center; padding: 40px 24px; }
+.auth-card { width: 100%; max-width: 420px; }
+.auth-card h2 { font-size: 1.45rem; margin-bottom: 4px; }
+.auth-card .lead { color: var(--muted); margin-bottom: 20px; }
+.auth-switch { margin-top: 18px; text-align: center; font-size: .92rem; color: var(--muted); }
+.auth-switch button, .linklike { background: none; border: 0; color: var(--brand); font-weight: 650; cursor: pointer; padding: 0; }
+.linklike:hover, .auth-switch button:hover { text-decoration: underline; }
+.pw-meter { display: flex; gap: 4px; margin-top: 2px; }
+.pw-meter i { flex: 1; height: 4px; border-radius: 4px; background: var(--line); }
+.pw-meter[data-score="1"] i:nth-child(-n+1) { background: var(--bad); }
+.pw-meter[data-score="2"] i:nth-child(-n+2) { background: var(--warn); }
+.pw-meter[data-score="3"] i:nth-child(-n+3) { background: var(--ok); }
+.pw-meter[data-score="4"] i { background: var(--ok); }
+
+@media (max-width: 900px) {
+  .auth { grid-template-columns: 1fr; }
+  .auth-hero { padding: 28px 22px; }
+  .auth-hero h1 { font-size: 1.5rem; }
+  .auth-hero ul, .auth-hero .fine { display: none; }
+}

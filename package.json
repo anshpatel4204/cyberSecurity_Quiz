@@ -1,0 +1,17 @@
+{
+  "name": "mca-cyber-practice-portal",
+  "version": "2.0.0",
+  "private": true,
+  "description": "MCQ practice portal for MCA Semester 3 cybersecurity subjects (CSF, Ethical Hacking, Digital Forensics).",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build-backend.mjs",
+    "dev": "node tools/build-backend.mjs && node tools/dev-server.mjs --seed",
+    "test": "node tools/build-backend.mjs && node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "author": "Ansh Patel",
+  "license": "MIT"
+}
