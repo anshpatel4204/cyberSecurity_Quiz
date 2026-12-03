@@ -126,3 +126,16 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .cols .col i { display: block; width: 100%; max-width: 26px; background: var(--brand); border-radius: 5px 5px 2px 2px; min-height: 2px; }
 .cols .col span { font-size: 0.68rem; color: var(--muted); }
 .cols .col b { font-size: 0.7rem; color: var(--ink-2); }
+
+/* Toggle switch: <label class="switch"><input type="checkbox"> text</label> */
+.switch { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.switch input { appearance: none; -webkit-appearance: none; flex: none; width: 42px; height: 24px; margin: 1px 0 0; border-radius: 99px; background: var(--line-strong); position: relative; cursor: pointer; transition: background .15s; }
+.switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s; }
+.switch input:checked { background: var(--brand); }
+.switch input:checked::after { transform: translateX(18px); }
+.switch input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.switch input:disabled { opacity: .6; cursor: progress; }
+.switch .hint { display: block; font-size: 0.84rem; color: var(--muted); margin-top: 3px; }
+
+textarea.input { min-height: 220px; resize: vertical; line-height: 1.5; }
+.counter { font-size: 0.78rem; color: var(--muted); text-align: right; margin-top: -8px; margin-bottom: 10px; }

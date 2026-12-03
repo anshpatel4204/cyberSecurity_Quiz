@@ -7,7 +7,7 @@ pick up a new subject automatically. No code changes are needed.
 
 ```
 content/
-└── eh/                       ← folder name = subject id (short, lowercase)
+└── df/                       ← folder name = subject id (short, lowercase)
     ├── subject.json          ← copy from docs/subject-template/subject.json
     └── question-bank.json    ← copy from docs/subject-template/question-bank.json
 ```
@@ -16,15 +16,17 @@ content/
 
 | Field | Meaning |
 |---|---|
-| `id` | Same as the folder name, e.g. `eh` |
-| `code` | Short label shown on badges, e.g. `EH` |
+| `id` | Same as the folder name, e.g. `df` |
+| `code` | Short label shown on badges, e.g. `DF` |
 | `name`, `description` | Shown on the dashboard |
-| `order` | Position on the dashboard (CSF is 1) |
+| `order` | Position on the dashboard (CSF is 1, EH is 2) |
 | `status` | `live` (tests available) or `coming-soon` (card shown, tests hidden) |
-| `units` | Unit number → unit name, e.g. `{ "1": "Ethical Hacking Fundamentals & IT Act" }` |
+| `addedOn` | Optional date the subject went live, e.g. `"2026-12-03"`. For 14 days (`CONFIG.NEW_SUBJECT_DAYS`) it shows a **New** badge and a dashboard banner |
+| `units` | Unit number → unit name, e.g. `{ "1": "Foundations & Legal Framework" }` |
 | `sections` | e.g. `Theory` and later `Practical`, each with its list of tests |
 
-Each test: `{ "id": "eh-u1", "set": "u1", "unit": 1, "title": "Unit 1 · …", "minutes": 60 }`.
+Each test: `{ "id": "df-u1", "set": "u1", "unit": 1, "title": "Unit 1 · …", "minutes": 60 }`.
+`content/eh/subject.json` is a complete working example.
 Use `"unit": null` for a mock test that mixes units. The test `id` must start with the subject id.
 
 Tip: to announce a subject before its questions are ready, add only `subject.json` with `"status": "coming-soon"`
@@ -37,7 +39,7 @@ One array per `set` used by the tests:
 ```json
 {
   "u1": [
-    { "id": "eh-u1-q01", "unit": 1, "q": "Question?", "o": { "a": "…", "b": "…", "c": "…", "d": "…" }, "a": "b", "e": "Why B is correct." }
+    { "id": "df-u1-q01", "unit": 1, "q": "Question?", "o": { "a": "…", "b": "…", "c": "…", "d": "…" }, "a": "b", "e": "Why B is correct." }
   ]
 }
 ```
@@ -54,6 +56,18 @@ npm run dev        # try it locally at http://localhost:8787
 
 Then paste the new `dist/apps-script/Code.gs` into the Apps Script editor and use
 **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**. The website itself does not need to change.
+
+## 5. Tell the students
+
+Open **Admin → Announcements**. The new subject is already selected with a ready-made email listing its tests.
+Edit it if you like, click **Send a test to me** to check it, then **Send to N students**.
+
+- Emails go out in the background every 10 minutes, so you can close the page. Progress shows in the same tab and in
+  the **Announcements** and **Outbox** sheets.
+- A free Gmail account can email 100 people a day. 20 are always kept for sign-up and password-reset codes, so with
+  more than 80 students the rest continue automatically the next day.
+- Each subject can be announced once. Students who switched off **Email me when new subjects are added** on their
+  Profile page, or who are blocked, are skipped. **Cancel the rest** stops emails that have not gone out yet.
 
 ## Practical sections
 

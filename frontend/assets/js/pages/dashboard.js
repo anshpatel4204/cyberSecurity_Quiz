@@ -1,4 +1,4 @@
-// dashboard.js: greeting, quick stats, subjects and recent attempts.
+// dashboard.js: greeting, new-subject banner, quick stats, subjects and recent attempts.
 import { h, mount } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { url } from '../core/router.js';
@@ -9,6 +9,29 @@ import { stat, bar, percentBadge, dataTable } from '../components/widgets.js';
 
 const user = await requireUser();
 const main = shell({ active: 'dashboard', title: 'Dashboard' });
+
+// Dismissed "new subject" banners are remembered in this browser only.
+const DISMISSED_KEY = 'mcp.dismissedNew';
+function dismissed() {
+  try { return JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]'); } catch { return []; }
+}
+function dismiss(id) {
+  try { localStorage.setItem(DISMISSED_KEY, JSON.stringify([...new Set([...dismissed(), id])])); } catch { /* storage unavailable */ }
+}
+
+function newBanner(s) {
+  const tests = s.sections.flatMap((sec) => sec.tests);
+  const questions = tests.reduce((n, t) => n + t.questions, 0);
+  const el = h('section', { class: 'card new-banner', role: 'status' },
+    h('div', { class: 'subject-icon', text: s.code }),
+    h('div', null,
+      h('h2', null, h('span', { class: 'badge ok', text: 'New' }), ` ${s.name} is now live`),
+      h('p', { class: 'muted small', text: `${tests.length} tests · ${questions} MCQs · start with Unit 1` })),
+    h('a', { class: 'btn primary', href: url('subject', { id: s.id }), text: 'Start practising' }),
+    h('button', { class: 'btn ghost close', type: 'button', 'aria-label': `Hide the ${s.code} announcement`, text: '✕',
+      onClick: () => { dismiss(s.id); el.remove(); } }));
+  return el;
+}
 
 function subjectCard(s) {
   const tests = s.sections.flatMap((sec) => sec.tests);
@@ -22,7 +45,7 @@ function subjectCard(s) {
   return h('a', { class: 'card link subject-card', href: url('subject', { id: s.id }) },
     h('div', { class: 'subject-icon', text: s.code }),
     h('div', null,
-      h('h2', { text: s.name }),
+      h('h2', null, s.name, s.isNew ? h('span', { class: 'badge ok', text: 'New' }) : null),
       h('p', { class: 'muted small', text: `${s.description} · ${s.sections.map((x) => x.name).join(' · ')}` }),
       h('div', { class: 'row small muted' }, `${done} of ${tests.length} tests attempted`),
       h('div', { style: { maxWidth: '320px', marginTop: '6px' } }, bar(tests.length ? (done / tests.length) * 100 : 0, 'brand'))),
@@ -35,8 +58,12 @@ async function load() {
     const [catalog, me] = await Promise.all([api('quiz.catalog'), api('user.me')]);
     const s = me.stats;
     const live = catalog.subjects.filter((x) => x.status === 'live');
+    const hidden = dismissed();
+    const fresh = live.filter((x) => x.isNew && !hidden.includes(x.id)
+      && !x.sections.some((sec) => sec.tests.some((t) => t.attempts > 0)));
     mount(main,
       pageHead({ title: `Hi, ${user.name.split(' ')[0]}`, subtitle: 'Pick a subject and start practising.' }),
+      fresh.map(newBanner),
       h('div', { class: 'grid cols-4', style: { marginBottom: '22px' } },
         stat('Tests taken', String(s.totalAttempts)),
         stat('Average score', pct(s.avgPercent)),

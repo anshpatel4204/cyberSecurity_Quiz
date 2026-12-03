@@ -13,6 +13,9 @@ import { createRuntime } from '../tools/gas-sim/index.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(root, 'backend', 'src');
 const BANK = JSON.parse(readFileSync(join(root, 'content', 'csf', 'question-bank.json'), 'utf8'));
+const EH_BANK = JSON.parse(readFileSync(join(root, 'content', 'eh', 'question-bank.json'), 'utf8'));
+const EH_META = JSON.parse(readFileSync(join(root, 'content', 'eh', 'subject.json'), 'utf8'));
+const DAY = 86400000;
 
 function fresh() { const rt = createRuntime({ srcDir: SRC }); rt.setup(); return rt; }
 function ok(res) { assert.equal(res.ok, true, JSON.stringify(res.error)); return res.data; }
@@ -37,9 +40,9 @@ test('crypto primitives match Node', () => {
   assert.match(S.randomOtp(), /^\d{6}$/);
 });
 
-test('setup creates the four sheets, is safe to re-run and upgrades empty old layouts', () => {
+test('setup creates the six sheets, is safe to re-run and upgrades empty old layouts', () => {
   const rt = fresh();
-  assert.deepEqual(rt.ss.getSheets().map((s) => s.getName()), ['Users', 'Attempts', 'Answers', 'AuditLog']);
+  assert.deepEqual(rt.ss.getSheets().map((s) => s.getName()), ['Users', 'Attempts', 'Answers', 'AuditLog', 'Announcements', 'Outbox']);
   assert.equal(rt.ss.getSheetByName('Users').data[0][0], 'UserId');
   assert.equal(rt.get().data.service, 'MCA Cyber Practice Portal');
   // an older, empty Attempts header gets replaced
@@ -136,8 +139,8 @@ test('quiz: catalog, start without answers, submit, idempotent, review', () => {
   const rt = fresh();
   const { token } = register(rt);
   const cat = ok(rt.post({ action: 'quiz.catalog', token }));
-  assert.equal(cat.subjects.length, 1);
-  assert.equal(cat.subjects[0].code, 'CSF');
+  assert.deepEqual(cat.subjects.map((x) => x.code), ['CSF', 'EH']);
+  assert.equal(cat.subjects[0].isNew, false, 'CSF has no addedOn date');
   assert.equal(cat.subjects[0].units['2'], 'Networking Fundamentals');
   assert.equal(cat.subjects[0].sections[0].name, 'Theory');
   assert.equal(cat.subjects[0].sections[0].tests.length, 6);
@@ -271,13 +274,8 @@ test('multiple subjects: separate catalog entries, stats per subject, coming-soo
   const rt = fresh();
   const QB = rt.context.QUESTION_BANK;
   QB.subjects.push(
-    { id: 'eh', code: 'EH', name: 'Ethical Hacking', description: 'Test subject', status: 'live', order: 2, units: { 1: 'Basics' },
-      sections: [{ id: 'theory', name: 'Theory', description: '', tests: [{ id: 'eh-u1', set: 'eh/u1', unit: 1, title: 'Unit 1 · Basics', minutes: 30, questions: 2 }] }] },
     { id: 'df', code: 'DF', name: 'Digital Forensics', description: 'Soon', status: 'coming-soon', order: 3, units: {},
       sections: [{ id: 'theory', name: 'Theory', description: '', tests: [{ id: 'df-u1', set: 'df/u1', unit: null, title: 'Soon', minutes: 30, questions: 0 }] }] });
-  QB.sets['eh/u1'] = [
-    { id: 'eh-u1-q01', unit: 1, q: 'First?', o: { a: '1', b: '2', c: '3', d: '4' }, a: 'a', e: 'Because.' },
-    { id: 'eh-u1-q02', unit: 1, q: 'Second?', o: { a: '1', b: '2', c: '3', d: '4' }, a: 'b', e: 'Because.' }];
   const admin = register(rt, { name: 'Ansh Patel', email: 'anshpatel4204@gmail.com' });
   const { token } = register(rt);
 
@@ -289,9 +287,9 @@ test('multiple subjects: separate catalog entries, stats per subject, coming-soo
   ok(rt.post({ action: 'quiz.submit', token, attemptToken: a.attempt.token, answers: Object.fromEntries(BANK.u1.slice(0, 40).map((q) => [q.id, q.a])) }));
   const b = ok(rt.post({ action: 'quiz.start', token, testId: 'eh-u1' }));
   assert.equal(b.attempt.subjectCode, 'EH');
-  const r = ok(rt.post({ action: 'quiz.submit', token, attemptToken: b.attempt.token, answers: { 'eh-u1-q01': 'a', 'eh-u1-q02': 'c' } }));
+  const r = ok(rt.post({ action: 'quiz.submit', token, attemptToken: b.attempt.token, answers: Object.fromEntries(EH_BANK.u1.slice(0, 25).map((q) => [q.id, q.a])) }));
   assert.equal(r.attempt.percent, 50);
-  assert.equal(r.attempt.units[0].name, 'Basics');
+  assert.equal(r.attempt.units[0].name, 'Foundations & Legal Framework');
 
   const me = ok(rt.post({ action: 'user.me', token }));
   assert.deepEqual(me.stats.subjects.map((s) => [s.code, s.units[0].unit, s.units[0].percent]), [['CSF', 1, 80], ['EH', 1, 50]]);
@@ -300,6 +298,196 @@ test('multiple subjects: separate catalog entries, stats per subject, coming-soo
   const ov = ok(rt.post({ action: 'admin.overview', token: admin.token }));
   assert.deepEqual(ov.subjects.map((s) => [s.code, s.attempts]), [['CSF', 1], ['EH', 1], ['DF', 0]]);
   assert.equal(ov.perTest.find((t) => t.testId === 'eh-u1').subjectCode, 'EH');
+  assert.equal(ov.perTest.filter((t) => t.subjectCode === 'EH').length, 6);
   const att = ok(rt.post({ action: 'admin.attempts', token: admin.token }));
   assert.deepEqual(att.attempts.map((x) => x.subjectCode), ['EH', 'CSF']);
+  const qs = ok(rt.post({ action: 'admin.questions', token: admin.token, testId: 'eh-mock' }));
+  assert.equal(qs.questions.length, 50);
+});
+
+test('EH: real question bank, 6 tests, mock covers all 5 units, "New" for 14 days after addedOn', () => {
+  const rt = fresh();
+  // put the clock one day after the subject's addedOn date
+  rt.clock.offset = new Date(`${EH_META.addedOn}T00:00:00`).getTime() + DAY - Date.now();
+  const { token } = register(rt);
+  const cat = ok(rt.post({ action: 'quiz.catalog', token }));
+  const eh = cat.subjects.find((x) => x.id === 'eh');
+  assert.equal(eh.name, 'Ethical Hacking & Penetration Testing');
+  assert.equal(eh.isNew, true);
+  assert.equal(eh.addedOn, EH_META.addedOn);
+  assert.deepEqual(eh.sections[0].tests.map((t) => [t.id, t.questions]),
+    [['eh-u1', 50], ['eh-u2', 50], ['eh-u3', 50], ['eh-u4', 50], ['eh-u5', 50], ['eh-mock', 50]]);
+
+  const st = ok(rt.post({ action: 'quiz.start', token, testId: 'eh-mock' }));
+  assert.ok(st.questions.every((q) => q.a === undefined && q.e === undefined));
+  const answers = Object.fromEntries(EH_BANK.mock.map((q) => [q.id, q.unit === 4 ? 'z' : q.a]));
+  const res = ok(rt.post({ action: 'quiz.submit', token, attemptToken: st.attempt.token, answers }));
+  assert.equal(res.attempt.score, 40);
+  assert.deepEqual(res.attempt.units.map((u) => [u.unit, u.correct, u.total]), [[1, 10, 10], [2, 10, 10], [3, 10, 10], [4, 0, 10], [5, 10, 10]]);
+  assert.equal(res.attempt.units[3].name, 'Web Application Pentesting');
+  assert.equal(rt.sheet('Attempts')[0].Subject, 'eh');
+
+  rt.advance(14 * DAY);
+  const again = ok(rt.post({ action: 'auth.login', email: 'riya.shah@gmail.com', password: 'Secure123' }));
+  assert.equal(ok(rt.post({ action: 'quiz.catalog', token: again.token })).subjects.find((x) => x.id === 'eh').isNew, false);
+});
+
+test('email updates: on by default, can be switched off and on, old rows without a value count as on', () => {
+  const rt = fresh();
+  const s = register(rt);
+  assert.equal(s.user.emailUpdates, true);
+  assert.equal(rt.sheet('Users')[0].EmailUpdates, 'on');
+  const off = ok(rt.post({ action: 'user.updatePreferences', token: s.token, emailUpdates: false }));
+  assert.equal(off.user.emailUpdates, false);
+  assert.equal(rt.sheet('Users')[0].EmailUpdates, 'off');
+  assert.equal(ok(rt.post({ action: 'user.me', token: s.token })).user.emailUpdates, false);
+  fail(rt.post({ action: 'user.updatePreferences', token: s.token, emailUpdates: 'yes' }), 'BAD_REQUEST');
+  fail(rt.post({ action: 'user.updatePreferences', emailUpdates: true }), 'AUTH_REQUIRED');
+  ok(rt.post({ action: 'user.updatePreferences', token: s.token, emailUpdates: true }));
+  // accounts created before this column existed have an empty cell
+  rt.ss.getSheetByName('Users').data[1][13] = '';
+  assert.equal(ok(rt.post({ action: 'user.me', token: s.token })).user.emailUpdates, true);
+  assert.equal(rt.sheet('AuditLog').filter((x) => /^EMAIL_UPDATES_/.test(x.Event)).length, 2);
+});
+
+test('setup adds new columns to a sheet that already has data (EmailUpdates), keeping every row', () => {
+  const rt = fresh();
+  const users = rt.ss.getSheetByName('Users');
+  register(rt);
+  // simulate the live sheet from the previous version: 13 columns, no EmailUpdates, plus a second student
+  users.data[0] = users.data[0].slice(0, 13);
+  users.data[1] = users.data[1].slice(0, 13);
+  const extra = [...users.data[1]]; extra[0] = 'u_old2'; extra[1] = 'Old Student'; extra[2] = 'old@gmail.com'; extra[3] = 'old@gmail.com';
+  users.data.push(extra);
+  rt.ss.deleteSheet(rt.ss.getSheetByName('Outbox'));
+  rt.ss.deleteSheet(rt.ss.getSheetByName('Announcements'));
+  const admin = register(rt, { name: 'Ansh Patel', email: 'anshpatel4204@gmail.com' });
+  fail(rt.post({ action: 'admin.announcements', token: admin.token }), 'SERVER_ERROR');
+  rt.setup();
+  assert.equal(users.data[0][13], 'EmailUpdates');
+  const rows = rt.sheet('Users');
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((r) => r.Name), ['Riya Shah', 'Old Student', 'Ansh Patel']);
+  assert.ok(!rows[1].EmailUpdates, 'old rows keep an empty cell');
+  const st = ok(rt.post({ action: 'admin.announcements', token: admin.token }));
+  assert.equal(st.audience.recipients, 3, 'blank = emails on');
+  assert.ok(rt.ss.getSheetByName('Announcements') && rt.ss.getSheetByName('Outbox'));
+});
+
+function announceSetup() {
+  const rt = fresh();
+  const admin = register(rt, { name: 'Ansh Patel', email: 'anshpatel4204@gmail.com' });
+  const people = [['Riya Shah', 'riya.shah@gmail.com'], ['Karan Mehta', 'karan@outlook.com'], ['Priya Desai', 'priya@yahoo.com'],
+    ['Dev Joshi', 'dev.joshi@gmail.com'], ['Neha Patel', 'neha@icloud.com'], ['Off Person', 'off.person@gmail.com'], ['Blocked One', 'blocked@gmail.com']];
+  const s = Object.fromEntries(people.map(([name, email]) => [email, register(rt, { name, email })]));
+  ok(rt.post({ action: 'user.updatePreferences', token: s['off.person@gmail.com'].token, emailUpdates: false }));
+  ok(rt.post({ action: 'admin.setStatus', token: admin.token, userId: s['blocked@gmail.com'].user.id, status: 'blocked' }));
+  return { rt, admin, s, codesSent: rt.mails.length };
+}
+
+test('announcements: admin only, EH draft, test email, background sending within the daily limit', () => {
+  const { rt, admin, s, codesSent } = announceSetup();
+  fail(rt.post({ action: 'admin.announcements', token: s['riya.shah@gmail.com'].token }), 'FORBIDDEN');
+  fail(rt.post({ action: 'admin.announce', token: s['riya.shah@gmail.com'].token, title: 'Hello there', message: 'A message for all.' }), 'FORBIDDEN');
+
+  const st = ok(rt.post({ action: 'admin.announcements', token: admin.token }));
+  assert.deepEqual(st.audience, { recipients: 6, optedOut: 1, blocked: 1 }, 'admin + 5 students; one opted out; one blocked');
+  assert.equal(st.quota.reserve, 20);
+  const draft = st.drafts.find((d) => d.subjectId === 'eh');
+  assert.equal(draft.topic, 'subject:eh');
+  assert.equal(draft.announced, false);
+  assert.match(draft.title, /Ethical Hacking & Penetration Testing/);
+  assert.match(draft.message, /300 MCQs in total/);
+  assert.match(draft.message, /Full Mock Test · All 5 Units \(50 MCQs\)/);
+
+  // test email goes to the admin only
+  const test1 = ok(rt.post({ action: 'admin.announceTest', token: admin.token, title: draft.title, message: draft.message }));
+  assert.equal(test1.to, 'anshpatel4204@gmail.com');
+  assert.equal(rt.mails.length, codesSent + 1);
+  assert.equal(rt.mails.at(-1).to, 'anshpatel4204@gmail.com');
+  fail(rt.post({ action: 'admin.announceTest', token: admin.token, title: 'x', message: draft.message }), 'BAD_REQUEST');
+  fail(rt.post({ action: 'admin.announceTest', token: admin.token, title: draft.title, message: 'short' }), 'BAD_REQUEST');
+
+  // queue: nothing is sent during the request, a trigger is installed
+  rt.setQuota(23); // only 3 can go out today because 20 are kept for sign-up codes
+  const before = rt.mails.length;
+  const q = ok(rt.post({ action: 'admin.announce', token: admin.token, topic: draft.topic, title: draft.title, message: draft.message }));
+  assert.equal(q.announcement.recipients, 6);
+  assert.equal(rt.mails.length, before);
+  assert.equal(rt.triggers.length, 1);
+  assert.equal(rt.triggers[0].getHandlerFunction(), 'processOutbox');
+  assert.equal(rt.triggers[0].everyMinutes, 10);
+  assert.equal(rt.sheet('Outbox').length, 6);
+  assert.ok(!rt.sheet('Outbox').some((o) => o.Email === 'off.person@gmail.com' || o.Email === 'blocked@gmail.com'));
+
+  rt.runTriggers();
+  assert.equal(rt.mails.length, before + 3);
+  assert.equal(rt.quota, 20, 'the reserve for sign-up codes is never used');
+  let list = ok(rt.post({ action: 'admin.announcements', token: admin.token })).announcements;
+  assert.deepEqual([list[0].status, list[0].sent, list[0].waiting], ['sending', 3, 3]);
+  rt.runTriggers(); // still no quota left: nothing more is sent
+  assert.equal(rt.mails.length, before + 3);
+
+  // a student switches emails off before their turn: they are skipped
+  const waitingEmails = rt.sheet('Outbox').filter((o) => o.Status === 'queued').map((o) => o.Email);
+  const optOut = Object.values(s).find((x) => x.user.email === waitingEmails[0]);
+  ok(rt.post({ action: 'user.updatePreferences', token: optOut.token, emailUpdates: false }));
+
+  rt.setQuota(100); // next day
+  rt.runTriggers();
+  assert.equal(rt.mails.length, before + 5);
+  list = ok(rt.post({ action: 'admin.announcements', token: admin.token })).announcements;
+  assert.deepEqual([list[0].status, list[0].sent, list[0].skipped, list[0].waiting], ['done', 5, 1, 0]);
+  assert.ok(list[0].finishedAt);
+  assert.equal(rt.triggers.length, 0, 'trigger removes itself when the outbox is empty');
+
+  // every recipient got exactly one email
+  const sentTo = rt.mails.slice(before).map((m) => m.to);
+  assert.equal(new Set(sentTo).size, sentTo.length);
+  assert.ok(sentTo.includes('anshpatel4204@gmail.com'));
+  assert.ok(!sentTo.includes('off.person@gmail.com') && !sentTo.includes('blocked@gmail.com') && !sentTo.includes(optOut.user.email));
+
+  const st2 = ok(rt.post({ action: 'admin.announcements', token: admin.token }));
+  assert.equal(st2.drafts.find((d) => d.subjectId === 'eh').announced, true);
+  fail(rt.post({ action: 'admin.announce', token: admin.token, topic: 'subject:eh', title: draft.title, message: draft.message }), 'ALREADY_ANNOUNCED');
+  assert.ok(rt.sheet('AuditLog').some((x) => x.Event === 'ANNOUNCEMENT_QUEUED'));
+});
+
+test('announcements: one at a time, cancel stops the rest, unknown topics rejected', () => {
+  const { rt, admin } = announceSetup();
+  fail(rt.post({ action: 'admin.announce', token: admin.token, topic: 'subject:zz', title: 'Hello there', message: 'A message for everyone.' }), 'BAD_REQUEST');
+  rt.setQuota(22);
+  const a = ok(rt.post({ action: 'admin.announce', token: admin.token, topic: '', title: 'Exam tips', message: 'Revise Unit 3 tonight.' }));
+  fail(rt.post({ action: 'admin.announce', token: admin.token, topic: '', title: 'Another one', message: 'Second message here.' }), 'ANNOUNCEMENT_RUNNING');
+  rt.runTriggers();
+  const before = rt.mails.length;
+  const c = ok(rt.post({ action: 'admin.announceCancel', token: admin.token, id: a.announcement.id }));
+  assert.equal(c.cancelled, 4);
+  assert.equal(rt.triggers.length, 0);
+  rt.setQuota(100);
+  rt.runTriggers();
+  assert.equal(rt.mails.length, before, 'nothing is sent after cancelling');
+  const list = ok(rt.post({ action: 'admin.announcements', token: admin.token })).announcements;
+  assert.deepEqual([list[0].status, list[0].sent, list[0].waiting], ['cancelled', 2, 0]);
+  fail(rt.post({ action: 'admin.announceCancel', token: admin.token, id: a.announcement.id }), 'BAD_REQUEST');
+  // general messages can be sent again later
+  ok(rt.post({ action: 'admin.announce', token: admin.token, topic: '', title: 'Exam tips', message: 'Revise Unit 3 tonight.' }));
+});
+
+test('announcement email: personal greeting, escaped HTML, portal link and opt-out line', () => {
+  const { rt, admin } = announceSetup();
+  rt.setQuota(100);
+  ok(rt.post({ action: 'admin.announce', token: admin.token, topic: '', title: 'Tips <b>now</b>',
+    message: 'Line one & <script>alert(1)</script>\n\nSecond paragraph.' }));
+  rt.runTriggers();
+  const m = rt.mails.find((x) => x.to === 'riya.shah@gmail.com' && x.subject === 'Tips <b>now</b>');
+  assert.ok(m);
+  assert.equal(m.name, 'MCA Cyber Practice Portal');
+  assert.match(m.htmlBody, /Hi Riya,/);
+  assert.ok(!m.htmlBody.includes('<script>'));
+  assert.match(m.htmlBody, /Line one &amp; &lt;script&gt;/);
+  assert.match(m.htmlBody, /href="https:\/\/anshpatel4204\.github\.io\/cyberSecurity_Quiz\/dashboard\.html"/);
+  assert.match(m.htmlBody, /Email me when new subjects are added/);
+  assert.match(m.body, /Open the portal: https:\/\/anshpatel4204\.github\.io\/cyberSecurity_Quiz\/dashboard\.html/);
+  assert.match(m.body, /Profile page/);
 });

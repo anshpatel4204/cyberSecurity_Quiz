@@ -1,4 +1,4 @@
-// profile.js: account details, edit name, change password, statistics and full history.
+// profile.js: account details, edit name, email updates, change password, statistics and full history.
 import { h, mount, initials } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { session } from '../core/session.js';
@@ -39,6 +39,28 @@ function accountCard(user) {
         } catch (err) { showMessage(msg, 'error', err.message); }
       });
     } }, field({ label: 'Full name', id: 'profile-name', input: name }), save));
+}
+
+function emailCard(user) {
+  const msg = h('div');
+  const box = h('input', { type: 'checkbox', id: 'email-updates', checked: user.emailUpdates !== false });
+  box.addEventListener('change', async () => {
+    box.disabled = true;
+    showMessage(msg);
+    try {
+      const res = await api('user.updatePreferences', { emailUpdates: box.checked });
+      session.updateUser(res.user);
+      toast(res.user.emailUpdates ? 'Email updates turned on' : 'Email updates turned off', 'success');
+    } catch (err) {
+      box.checked = !box.checked;
+      showMessage(msg, 'error', err.message);
+    } finally { box.disabled = false; }
+  });
+  return h('section', { class: 'card pad-lg' },
+    h('h2', { text: 'Email updates' }), msg,
+    h('label', { class: 'switch', for: 'email-updates' }, box,
+      h('span', null, h('b', { text: 'Email me when new subjects are added' }),
+        h('span', { class: 'hint', text: 'We only email you when a new subject or test goes live. Sign-up and password-reset codes are always sent.' }))));
 }
 
 function passwordCard() {
@@ -92,7 +114,8 @@ async function load() {
     session.updateUser(user);
     mount(main,
       pageHead({ title: 'Your profile', subtitle: 'Account details, progress and test history.' }),
-      h('div', { class: 'grid cols-2', style: { alignItems: 'start' } }, accountCard(user), passwordCard()),
+      h('div', { class: 'grid cols-2', style: { alignItems: 'start' } },
+        h('div', { class: 'stack' }, accountCard(user), emailCard(user)), passwordCard()),
       h('h2', { style: { marginTop: '28px' }, text: 'Progress' }),
       h('div', { class: 'grid cols-4', style: { margin: '10px 0 16px' } },
         stat('Tests taken', String(stats.totalAttempts)),

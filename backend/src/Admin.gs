@@ -10,7 +10,7 @@ var Admin = (function () {
     var mine = attempts.filter(function (a) { return a.UserId === u.UserId; });
     var s = Stats.summarise(mine);
     return {
-      id: u.UserId, name: u.Name, email: u.Email, role: u.Role, status: u.Status,
+      id: u.UserId, name: u.Name, email: u.Email, role: u.Role, status: u.Status, emailUpdates: Util.wantsEmails(u),
       createdAt: Util.iso(u.CreatedAt), lastLoginAt: Util.iso(u.LastLoginAt),
       attempts: s.totalAttempts, avgPercent: s.avgPercent, bestPercent: s.bestPercent,
       lastAttemptAt: mine.length ? Util.iso(mine[mine.length - 1].SubmittedAt) : null

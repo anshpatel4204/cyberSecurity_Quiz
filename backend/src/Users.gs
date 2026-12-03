@@ -1,5 +1,5 @@
 /**
- * Users.gs: the student's own profile, statistics and password change.
+ * Users.gs: the student's own profile, email preference, statistics and password change.
  */
 var Stats = (function () {
   function avg(list) { return list.length ? Util.round1(list.reduce(function (s, x) { return s + x; }, 0) / list.length) : null; }
@@ -74,6 +74,18 @@ var Users = (function () {
     return { user: Auth.publicUser(u) };
   }
 
+  // Announcement emails on/off. Sign-up and password-reset codes are always sent.
+  function updatePreferences(req) {
+    var u = Auth.requireUser(req);
+    if (typeof req.emailUpdates !== 'boolean') throw Errors.badRequest('Choose whether you want email updates.');
+    Db.requireColumns(USERS);
+    var value = req.emailUpdates ? 'on' : 'off';
+    Db.withLock(function () { Db.update(USERS, u._row, { EmailUpdates: value }); });
+    u.EmailUpdates = value;
+    Db.audit(u.Email, req.emailUpdates ? 'EMAIL_UPDATES_ON' : 'EMAIL_UPDATES_OFF');
+    return { user: Auth.publicUser(u) };
+  }
+
   function changePassword(req) {
     var u = Auth.requireUser(req);
     if (!Security.checkPassword(String(req.currentPassword || ''), u.PasswordSalt, u.PasswordHash)) {
@@ -88,5 +100,5 @@ var Users = (function () {
     return Auth.issueSession(u); // other devices are signed out; this one gets a fresh session
   }
 
-  return { me: me, updateProfile: updateProfile, changePassword: changePassword };
+  return { me: me, updateProfile: updateProfile, updatePreferences: updatePreferences, changePassword: changePassword };
 })();

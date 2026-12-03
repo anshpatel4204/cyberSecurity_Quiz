@@ -14,6 +14,7 @@ var ROUTES = {
 
   'user.me': function (r) { return Users.me(r); },
   'user.updateProfile': function (r) { return Users.updateProfile(r); },
+  'user.updatePreferences': function (r) { return Users.updatePreferences(r); },
   'user.changePassword': function (r) { return Users.changePassword(r); },
 
   'quiz.catalog': function (r) { return Quiz.catalog(r); },
@@ -27,7 +28,11 @@ var ROUTES = {
   'admin.student': function (r) { return Admin.student(r); },
   'admin.attempts': function (r) { return Admin.attempts(r); },
   'admin.questions': function (r) { return Admin.questions(r); },
-  'admin.setStatus': function (r) { return Admin.setStatus(r); }
+  'admin.setStatus': function (r) { return Admin.setStatus(r); },
+  'admin.announcements': function (r) { return Notify.status(r); },
+  'admin.announceTest': function (r) { return Notify.sendTest(r); },
+  'admin.announce': function (r) { return Notify.announce(r); },
+  'admin.announceCancel': function (r) { return Notify.cancel(r); }
 };
 
 function doGet() {

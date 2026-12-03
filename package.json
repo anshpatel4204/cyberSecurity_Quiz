@@ -1,6 +1,6 @@
 {
   "name": "mca-cyber-practice-portal",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "MCQ practice portal for MCA Semester 3 cybersecurity subjects (CSF, Ethical Hacking, Digital Forensics).",
   "type": "module",

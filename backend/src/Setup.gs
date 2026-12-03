@@ -1,8 +1,9 @@
 /**
  * Setup.gs: run setup() once from the Apps Script editor after pasting the code.
  * It creates the sheets, formats them and asks for the permissions the app needs.
- * Running it again is safe: existing data is never touched. Header rows of empty sheets
- * are refreshed, so an older layout is upgraded automatically before anyone uses it.
+ * Running it again is safe: existing data is never touched. New columns that a newer version
+ * adds at the end of a sheet are filled in automatically, and header rows of empty sheets are
+ * refreshed, so an older layout is upgraded before anyone uses it.
  */
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -14,6 +15,15 @@ function setup() {
     var current = sh.getLastRow() ? sh.getRange(1, 1, 1, width).getValues()[0] : [];
     var same = def.columns.every(function (c, i) { return current[i] === c; }) && current.slice(def.columns.length).every(function (v) { return v === ''; });
     if (same) return;
+    // A newer version that only adds columns at the end: write the missing headers, keep every row.
+    var n = 0;
+    while (n < def.columns.length && current[n] === def.columns[n]) n++;
+    if (n > 0 && current.slice(n).every(function (v) { return v === ''; })) {
+      sh.getRange(1, n + 1, 1, def.columns.length - n).setValues([def.columns.slice(n)])
+        .setFontWeight('bold').setBackground('#e8edff').setFontColor('#1a2a6c');
+      console.log('Added column(s) ' + def.columns.slice(n).join(', ') + ' to the "' + def.name + '" sheet.');
+      return;
+    }
     if (sh.getLastRow() > 1) {
       throw new Error('The "' + def.name + '" sheet already has data in an older column layout. Use a new spreadsheet for this version.');
     }
@@ -30,6 +40,7 @@ function setup() {
 
   Security.secret();                    // creates the token-signing secret
   MailApp.getRemainingDailyQuota();     // triggers the email permission prompt
+  ScriptApp.getProjectTriggers();       // triggers the permission prompt for background announcement sending
   console.log('Setup complete. Subjects: ' + Catalog.subjects().map(function (s) { return s.code + ' (' + s.status + ')'; }).join(', ') +
     '. Admin emails: ' + CONFIG.ADMIN_EMAILS.join(', '));
 }

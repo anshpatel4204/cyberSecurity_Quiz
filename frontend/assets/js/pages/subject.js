@@ -1,4 +1,4 @@
-// subject.js: a subject (CSF) with its sections (Theory) and the unit-wise tests.
+// subject.js: one subject (CSF, EH, …) with its sections (Theory) and the unit-wise tests.
 import { h, mount } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { url, param } from '../core/router.js';

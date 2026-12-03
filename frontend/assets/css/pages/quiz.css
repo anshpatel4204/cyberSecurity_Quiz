@@ -8,6 +8,14 @@
 .test-card .best b { color: var(--ink); font-size: 1.05rem; }
 .card.subject-card { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; }
 .subject-card.soon { opacity: .7; }
+.subject-card h2 .badge { vertical-align: middle; margin-left: 8px; }
+
+/* "New subject" banner on the dashboard */
+.card.new-banner { display: grid; grid-template-columns: auto 1fr auto auto; gap: 16px; align-items: center; margin-bottom: 22px;
+  background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand) 28%, transparent); }
+.new-banner h2 { margin: 0; font-size: 1.05rem; }
+.new-banner p { margin: 3px 0 0; }
+.new-banner .close { font-size: 1.1rem; line-height: 1; padding: 6px 9px; }
 .subject-icon { width: 56px; height: 56px; border-radius: 14px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; }
 .section-option { display: flex; gap: 14px; align-items: center; }
 .section-option .icon { width: 44px; height: 44px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 800; }
@@ -56,6 +64,9 @@
 .explain { margin-top: 10px; font-size: .9rem; color: var(--ink-2); background: var(--surface-2); border-radius: 9px; padding: 9px 12px; }
 
 @media (max-width: 900px) {
+  .card.new-banner { grid-template-columns: auto 1fr auto; gap: 12px; }
+  .new-banner .close { grid-column: 3; grid-row: 1; align-self: start; }
+  .new-banner .btn.primary { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
   .quiz-layout { grid-template-columns: 1fr; }
   .quiz-side { position: static; }
   .quiz-side .timer-card { display: none; }
