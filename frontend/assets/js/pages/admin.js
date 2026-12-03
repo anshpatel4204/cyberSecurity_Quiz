@@ -1,4 +1,4 @@
-// admin.js: admin panel: overview, students, attempts (with Excel export) and question analysis.
+// admin.js: admin panel: overview, students, attempts (with Excel export), question analysis and announcements.
 import { h, mount } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { url, param } from '../core/router.js';
@@ -10,7 +10,7 @@ import { downloadCsv } from '../utils/csv.js';
 
 await requireAdmin();
 const main = shell({ active: 'admin', title: 'Admin' });
-const TABS = [['overview', 'Overview'], ['students', 'Students'], ['attempts', 'Attempts'], ['questions', 'Questions']];
+const TABS = [['overview', 'Overview'], ['students', 'Students'], ['attempts', 'Attempts'], ['questions', 'Questions'], ['announce', 'Announcements']];
 const cache = {};
 let tab = TABS.some(([k]) => k === param('tab')) ? param('tab') : 'overview';
 
@@ -148,6 +148,7 @@ async function students() {
       { key: 'attempts', label: 'Attempts', num: true },
       { key: 'avgPercent', label: 'Average', num: true, render: (r) => (r.avgPercent === null ? '—' : percentBadge(r.avgPercent)) },
       { key: 'bestPercent', label: 'Best', num: true, render: (r) => pct(r.bestPercent) },
+      { key: 'emailUpdates', label: 'Emails', render: (r) => h('span', { class: `badge ${r.emailUpdates ? 'ok' : ''}`, text: r.emailUpdates ? 'On' : 'Off' }) },
       { key: 'status', label: 'Status', render: (r) => statusBadge(r.status) }
     ] });
   const count = h('span', { class: 'muted small' });
@@ -163,8 +164,9 @@ async function students() {
   return [
     h('div', { class: 'row', style: { marginBottom: '12px' } }, search, status, count, h('span', { class: 'spacer' }),
       h('button', { class: 'btn sm', text: 'Export to Excel (CSV)', onClick: () => downloadCsv(`students-${new Date().toISOString().slice(0, 10)}.csv`,
-        ['Name', 'Email', 'Joined', 'Last login', 'Attempts', 'Average %', 'Best %', 'Status'],
-        all.map((s) => [s.name, s.email, date(s.createdAt), dateTime(s.lastLoginAt), s.attempts, s.avgPercent ?? '', s.bestPercent ?? '', s.status])) })),
+        ['Name', 'Email', 'Joined', 'Last login', 'Attempts', 'Average %', 'Best %', 'Email updates', 'Status'],
+        all.map((s) => [s.name, s.email, date(s.createdAt), dateTime(s.lastLoginAt), s.attempts, s.avgPercent ?? '', s.bestPercent ?? '',
+          s.emailUpdates ? 'On' : 'Off', s.status])) })),
     table
   ];
 }
@@ -255,7 +257,119 @@ async function questions() {
     h('span', { class: 'muted small', text: 'Sorted hardest first. Click a question to see which options students picked.' })), holder];
 }
 
-const VIEWS = { overview, students, attempts, questions };
+/* ---------- announcements ---------- */
+const ANN_STATUS = { sending: ['warn', 'Sending'], done: ['ok', 'Done'], cancelled: ['', 'Cancelled'] };
+
+async function announcements() {
+  const d = await fetchOnce('announce', 'admin.announcements');
+  const n = d.audience.recipients;
+  const today = Math.min(n, d.quota.available);
+  const refresh = () => { delete cache.announce; render(); };
+
+  // what to announce: one ready-made email per live subject, or a general message
+  const choices = [...d.drafts.map((x) => ({ ...x, label: `${x.isNew ? 'New subject' : 'Subject'}: ${x.subjectCode} · ${x.subjectName}${x.announced ? ' (already announced)' : ''}` })),
+    { topic: '', title: '', message: '', label: 'General message' }];
+  const first = choices.find((x) => x.isNew && !x.announced) || choices.find((x) => x.topic && !x.announced) || choices.at(-1);
+  const pick = h('select', { class: 'input', id: 'ann-topic' },
+    choices.map((x) => h('option', { value: x.topic, text: x.label, disabled: x.announced, selected: x === first })));
+  const title = h('input', { class: 'input', id: 'ann-title', maxlength: d.limits.titleMax, value: first.title });
+  const message = h('textarea', { class: 'input', id: 'ann-message', maxlength: d.limits.messageMax });
+  message.value = first.message;
+  const counter = h('div', { class: 'counter' });
+  const updateCounter = () => { counter.textContent = `${message.value.length} / ${d.limits.messageMax}`; };
+  message.addEventListener('input', updateCounter);
+  updateCounter();
+  pick.addEventListener('change', () => {
+    const c = choices.find((x) => x.topic === pick.value);
+    title.value = c.title; message.value = c.message; updateCounter();
+  });
+
+  const testBtn = h('button', { class: 'btn', type: 'button', text: 'Send a test to me' });
+  testBtn.addEventListener('click', () => busy(testBtn, async () => {
+    try {
+      const res = await api('admin.announceTest', { title: title.value, message: message.value });
+      toast(`Test email sent to ${res.to}`, 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  }));
+
+  const sendBtn = h('button', { class: 'btn primary', type: 'button', text: `Send to ${n} student${n === 1 ? '' : 's'}`, disabled: d.sending || !n });
+  sendBtn.addEventListener('click', async () => {
+    const later = n - today;
+    const when = later > 0
+      ? `About ${today} go out today and the remaining ${later} continue automatically when the daily email limit resets (about 24 hours).`
+      : 'They go out in the background over the next few minutes.';
+    const okToSend = await confirmDialog('Send this announcement?',
+      `"${title.value.trim()}" will be emailed to ${n} student${n === 1 ? '' : 's'}. ${when} You can cancel emails that have not gone out yet.`, 'Send');
+    if (!okToSend) return;
+    await busy(sendBtn, async () => {
+      try {
+        const res = await api('admin.announce', { topic: pick.value, title: title.value, message: message.value });
+        toast(`Announcement queued for ${res.announcement.recipients} students`, 'success');
+        refresh();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  });
+
+  function cancelButton(a) {
+    const b = h('button', { class: 'btn sm danger', type: 'button', text: 'Cancel the rest' });
+    b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!(await confirmDialog('Cancel this announcement?', `${a.waiting} email${a.waiting === 1 ? '' : 's'} not sent yet will be cancelled. Emails already sent stay sent.`, 'Cancel emails', { danger: true }))) return;
+      await busy(b, async () => {
+        try {
+          const res = await api('admin.announceCancel', { id: a.id });
+          toast(`${res.cancelled} email${res.cancelled === 1 ? '' : 's'} cancelled`, 'success');
+          refresh();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    });
+    return b;
+  }
+
+  return [
+    h('div', { class: 'grid cols-4' },
+      stat('Will receive', String(n), 'students with email updates on'),
+      stat('Turned off', String(d.audience.optedOut), 'chose no announcement emails'),
+      stat('Emails left today', String(d.quota.remaining), `${d.quota.reserve} always kept for sign-up codes`),
+      stat('Can send today', String(d.quota.available), 'the rest continue automatically')),
+    h('div', { class: 'grid cols-2', style: { marginTop: '16px', alignItems: 'start' } },
+      h('section', { class: 'card pad-lg' },
+        h('h3', { text: 'New announcement' }),
+        d.sending ? h('div', { class: 'alert warn', text: 'An announcement is still being sent. Wait until it finishes or cancel it below before sending another.' }) : null,
+        n ? null : h('div', { class: 'alert info', text: 'No students have email updates turned on yet.' }),
+        h('div', { class: 'field' }, h('label', { for: 'ann-topic', text: 'What are you announcing?' }), pick),
+        h('div', { class: 'field' }, h('label', { for: 'ann-title', text: 'Email subject line' }), title),
+        h('div', { class: 'field' }, h('label', { for: 'ann-message', text: 'Message' }), message,
+          h('div', { class: 'hint', text: 'Each email starts with "Hi <first name>," and ends with an "Open the portal" button and a line telling students how to turn these emails off.' })),
+        counter,
+        h('div', { class: 'row' }, testBtn, h('span', { class: 'spacer' }), sendBtn)),
+      h('section', { class: 'card' },
+        h('h3', { text: 'How sending works' }),
+        h('ul', { class: 'small muted', style: { paddingLeft: '18px', margin: 0, lineHeight: 1.7 } },
+          h('li', { text: 'Send yourself a test first to check how the email looks.' }),
+          h('li', { text: `Emails go out in the background every ${d.runEveryMinutes} minutes, so you can close this page.` }),
+          h('li', { text: `Your Gmail can send to 100 people a day from the portal. ${d.quota.reserve} are kept for sign-up and password-reset codes; the rest continue the next day.` }),
+          h('li', { text: 'Each student gets an announcement once. Students who turned emails off, or are blocked, are skipped.' }),
+          h('li', { text: 'Each subject can be announced once. General messages can be sent any time.' }),
+          h('li', { text: 'Every email is recorded in the Announcements and Outbox sheets.' })))),
+    h('div', { class: 'row between', style: { marginTop: '22px' } }, h('h3', { text: 'Sent announcements' }),
+      h('button', { class: 'btn sm', type: 'button', text: '↻ Update progress', onClick: refresh })),
+    dataTable({
+      rows: d.announcements, empty: 'No announcements yet.',
+      columns: [
+        { key: 'createdAt', label: 'Created', render: (r) => dateTime(r.createdAt) },
+        { key: 'title', label: 'Subject line' },
+        { key: 'status', label: 'Status', render: (r) => { const [cls, text] = ANN_STATUS[r.status] || ['', r.status]; return h('span', { class: `badge ${cls}`, text }); } },
+        { key: 'sent', label: 'Sent', num: true, render: (r) => `${r.sent} / ${r.recipients}` },
+        { key: 'waiting', label: 'Waiting', num: true },
+        { key: 'skipped', label: 'Skipped', num: true },
+        { key: 'failed', label: 'Failed', num: true },
+        { key: 'id', label: '', sortable: false, render: (r) => (r.status === 'sending' ? cancelButton(r) : '') }
+      ] })
+  ];
+}
+
+const VIEWS = { overview, students, attempts, questions, announce: announcements };
 
 async function render() {
   mount(tabBar, TABS.map(([k, label]) => h('button', { role: 'tab', class: k === tab ? 'active' : '', 'aria-selected': String(k === tab), text: label,

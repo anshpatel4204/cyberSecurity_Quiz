@@ -22,5 +22,9 @@ var Util = (function () {
     }).filter(Boolean);
   }
 
-  return { iso: iso, round1: round1, pct: pct, num: num, formatUnitScores: formatUnitScores, parseUnitScores: parseUnitScores };
+  // Announcement emails are on unless the student turned them off ("off"). Older rows are blank = on.
+  function wantsEmails(u) { return String((u && u.EmailUpdates) || '').toLowerCase() !== 'off'; }
+
+  return { iso: iso, round1: round1, pct: pct, num: num, formatUnitScores: formatUnitScores, parseUnitScores: parseUnitScores,
+    wantsEmails: wantsEmails };
 })();

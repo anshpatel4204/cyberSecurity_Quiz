@@ -3,7 +3,10 @@
  */
 var CONFIG = {
   APP_NAME: 'MCA Cyber Practice Portal',
-  VERSION: '2.0.0',
+  VERSION: '2.1.0',
+
+  // The public website (GitHub Pages). Used for the "Open the portal" button in announcement emails.
+  SITE_URL: 'https://anshpatel4204.github.io/cyberSecurity_Quiz/',
 
   // Accounts created with these emails become admins (can open the admin panel).
   // You can also change the Role column in the Users sheet to "admin" later.
@@ -37,6 +40,20 @@ var CONFIG = {
     LATE_GRACE_SECONDS: 300      // submissions later than time limit + 5 min are marked "late"
   },
 
+  // A subject shows a "New" badge and a dashboard banner for this many days after the
+  // "addedOn" date in its subject.json.
+  NEW_SUBJECT_DAYS: 14,
+
+  // Announcement emails (admin panel → Announcements). Free Gmail accounts can email
+  // 100 people a day from Apps Script; sign-up and password-reset codes use the same limit.
+  ANNOUNCE: {
+    RESERVE_FOR_CODES: 20,       // emails per day always kept free for sign-up / reset codes
+    MAX_PER_RUN: 80,             // most emails one background run sends
+    RUN_EVERY_MINUTES: 10,       // how often the background sender runs while emails are waiting (1, 5, 10, 15 or 30)
+    TITLE_MAX: 120,
+    MESSAGE_MAX: 2000
+  },
+
   // Subjects, sections and tests are not configured here: they come from content/<subject>/subject.json
   // and are built into QuestionBank.gs by tools/build-backend.mjs.
 
@@ -45,7 +62,7 @@ var CONFIG = {
     USERS: {
       name: 'Users',
       columns: ['UserId', 'Name', 'Email', 'EmailKey', 'Role', 'Status', 'PasswordHash', 'PasswordSalt',
-        'SessionVersion', 'FailedLogins', 'LockedUntil', 'CreatedAt', 'LastLoginAt']
+        'SessionVersion', 'FailedLogins', 'LockedUntil', 'CreatedAt', 'LastLoginAt', 'EmailUpdates']
     },
     ATTEMPTS: {
       name: 'Attempts',
@@ -59,6 +76,15 @@ var CONFIG = {
     AUDIT: {
       name: 'AuditLog',
       columns: ['Timestamp', 'Email', 'Event', 'Detail']
+    },
+    ANNOUNCEMENTS: {
+      name: 'Announcements',
+      columns: ['AnnouncementId', 'CreatedAt', 'CreatedBy', 'Topic', 'Title', 'Message', 'Status',
+        'Recipients', 'Sent', 'Failed', 'Skipped', 'FinishedAt']
+    },
+    OUTBOX: {
+      name: 'Outbox',
+      columns: ['AnnouncementId', 'UserId', 'Name', 'Email', 'Status', 'QueuedAt', 'SentAt', 'Error']
     }
   }
 };

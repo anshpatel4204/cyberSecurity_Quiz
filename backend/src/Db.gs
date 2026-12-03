@@ -41,6 +41,12 @@ var Db = (function () {
     return out;
   }
 
+  /** One row by row number, or null when it is empty. */
+  function get(def, rowNumber) {
+    var row = sheet(def).getRange(rowNumber, 1, 1, def.columns.length).getValues()[0];
+    return row[0] === '' || row[0] === null ? null : toObj(def, row, rowNumber);
+  }
+
   function find(def, predicate) {
     var rows = all(def);
     for (var i = 0; i < rows.length; i++) if (predicate(rows[i])) return rows[i];
@@ -69,6 +75,14 @@ var Db = (function () {
     range.setValues([row]);
   }
 
+  /** Throws a clear message when a sheet's header row is older than CONFIG (setup() not re-run). */
+  function requireColumns(def) {
+    var sh = sheet(def);
+    var head = sh.getRange(1, 1, 1, def.columns.length).getValues()[0];
+    var ok = def.columns.every(function (c, i) { return head[i] === c; });
+    if (!ok) throw Errors.server('The "' + def.name + '" sheet needs an update. Run setup() once in the Apps Script editor.');
+  }
+
   function withLock(fn) {
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(20000)) throw Errors.busy();
@@ -81,6 +95,6 @@ var Db = (function () {
     } catch (e) { console.error('audit failed: ' + e); }
   }
 
-  return { spreadsheet: spreadsheet, sheet: sheet, all: all, find: find, insert: insert, insertMany: insertMany,
-    update: update, withLock: withLock, audit: audit, safeCell: safeCell };
+  return { spreadsheet: spreadsheet, sheet: sheet, all: all, get: get, find: find, insert: insert, insertMany: insertMany,
+    update: update, withLock: withLock, audit: audit, safeCell: safeCell, requireColumns: requireColumns };
 })();

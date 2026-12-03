@@ -1,14 +1,14 @@
 /**
  * A small in-memory simulator of the Google Apps Script services this project uses
- * (SpreadsheetApp, CacheService, PropertiesService, LockService, MailApp, Utilities,
- * ContentService). It lets the backend run locally for tests and for the dev server.
+ * (SpreadsheetApp, CacheService, PropertiesService, LockService, MailApp, ScriptApp triggers,
+ * Utilities, ContentService). It lets the backend run locally for tests and for the dev server.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 
-const ORDER = ['Config', 'Errors', 'Util', 'Security', 'Db', 'Validate', 'Mail', 'Auth', 'Quiz', 'Users', 'Admin', 'Main', 'Setup'];
+const ORDER = ['Config', 'Errors', 'Util', 'Security', 'Db', 'Validate', 'Mail', 'Auth', 'Quiz', 'Users', 'Notify', 'Admin', 'Main', 'Setup'];
 
 class Range {
   constructor(sheet, row, col, rows, cols) { Object.assign(this, { sheet, row, col, rows, cols }); }
@@ -81,7 +81,10 @@ export function createRuntime({ srcDir, mailQuota = 100, log = false } = {}) {
   const cache = new Map();
   const props = new Map();
   const mails = [];
+  const triggers = [];
   let quota = mailQuota;
+  let triggerSeq = 0;
+  const lock = () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} });
 
   const services = {
     Date: SimDate,
@@ -101,10 +104,31 @@ export function createRuntime({ srcDir, mailQuota = 100, log = false } = {}) {
     PropertiesService: {
       getScriptProperties: () => ({ getProperty: (k) => (props.has(k) ? props.get(k) : null), setProperty: (k, v) => props.set(k, String(v)) })
     },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
+    LockService: { getScriptLock: lock, getUserLock: lock },
     MailApp: {
       getRemainingDailyQuota: () => quota,
-      sendEmail(msg) { if (quota < 1) throw new Error('Service invoked too many times: email'); quota--; mails.push(msg); }
+      sendEmail(msg) { if (quota < 1) throw new Error('Service invoked too many times for one day: email.'); quota--; mails.push(msg); }
+    },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.slice(),
+      deleteTrigger(t) { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
+      newTrigger(handler) {
+        const spec = { handler, everyMinutes: null };
+        const builder = {
+          timeBased() { return builder; },
+          everyMinutes(n) {
+            if (![1, 5, 10, 15, 30].includes(n)) throw new Error('everyMinutes must be 1, 5, 10, 15 or 30');
+            spec.everyMinutes = n; return builder;
+          },
+          create() {
+            const id = `trigger-${++triggerSeq}`;
+            const t = { getHandlerFunction: () => handler, getUniqueId: () => id, everyMinutes: spec.everyMinutes };
+            triggers.push(t);
+            return t;
+          }
+        };
+        return builder;
+      }
     },
     Utilities: { getUuid: () => randomUUID(), sleep: () => {} },
     ContentService: {
@@ -121,7 +145,11 @@ export function createRuntime({ srcDir, mailQuota = 100, log = false } = {}) {
   vm.runInContext(code, context, { filename: 'backend.gs' });
 
   return {
-    context, ss, mails, cache, clock,
+    context, ss, mails, cache, clock, triggers,
+    /** Runs every installed time-driven trigger once, like Apps Script would on schedule. */
+    runTriggers() { triggers.slice().forEach((t) => context[t.getHandlerFunction()]({ triggerUid: t.getUniqueId() })); },
+    setQuota(n) { quota = n; },
+    get quota() { return quota; },
     setup: () => context.setup(),
     post(payload) {
       const body = typeof payload === 'string' ? payload : JSON.stringify(payload);

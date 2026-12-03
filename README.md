@@ -2,12 +2,12 @@
 
 A practice portal for **MCA Semester 3 cybersecurity subjects**. Students register once, log in with a password,
 take unit-wise MCQ tests and full mock tests for each subject, and track their progress. An admin panel shows every
-student's results, with an export to Excel.
+student's results, with an export to Excel, and can email students when a new subject goes live.
 
 | Subject | Status |
 |---|---|
 | Cybersecurity Fundamentals & Network Security (CSF) | Live: Theory · Unit 1–5 + Full Mock (300 MCQs) |
-| Ethical Hacking (EH) | Planned |
+| Ethical Hacking & Penetration Testing (EH) | Live: Theory · Unit 1–5 + Full Mock (300 MCQs) |
 | Digital Forensics (DF) | Planned |
 
 **Live site:** https://anshpatel4204.github.io/cyberSecurity_Quiz/
@@ -20,23 +20,27 @@ student's results, with an export to Excel.
 | Dashboard → subject → section (Theory, later Practical) → tests | Students: search, full history per student, block/unblock |
 | 60-minute timer, question palette, mark for review, keyboard shortcuts | Attempts: filter by subject, test, date and student; **Export to Excel (CSV)** |
 | Progress survives a page refresh; auto-submit at zero | Questions: hardest questions first, with which options students picked |
-| Result with unit-wise score and full answer review with explanations | Google Sheet stays the database (Users, Attempts, Answers, AuditLog) |
-| Profile: edit name, change password, unit strength per subject, full history | |
+| Result with unit-wise score and full answer review with explanations | Google Sheet stays the database (Users, Attempts, Answers, AuditLog, Announcements, Outbox) |
+| Profile: edit name, change password, unit strength per subject, full history | **Announcements**: email students about a new subject (test email first, background sending within the Gmail limit, cancel) |
+| "New" badge and dashboard banner for a newly added subject | |
+| Email updates switch on the Profile page (announcement emails on/off) | |
 
 ## Architecture
 
 ```
 Browser (GitHub Pages)                         Google Apps Script web app            Google Sheet
-frontend/*.html + ES modules   ── HTTPS POST ──►  backend (one Code.gs)  ── read/write ──►  Users · Attempts
-(no build step, no frameworks)   JSON actions     auth, quiz, admin                       Answers · AuditLog
-                                                          ▲
-                              content/<subject>/  ── tools/build-backend.mjs ──┘  (catalog + questions)
+frontend/*.html + ES modules   ── HTTPS POST ──►  backend (one Code.gs)  ── read/write ──►  Users · Attempts · Answers
+(no build step, no frameworks)   JSON actions     auth, quiz, admin, notify              AuditLog · Announcements · Outbox
+                                                          ▲        │
+                              content/<subject>/  ── tools/build-backend.mjs   └─ time-driven trigger sends queued emails
 ```
 
 - **Static front end** on GitHub Pages: plain HTML, CSS and JavaScript modules. A strict Content-Security-Policy allows scripts only from the site itself.
 - **Backend** in Google Apps Script: one `doPost` router with actions such as `auth.login`, `quiz.submit` and `admin.overview`. Every response is `{ ok, data | error }`.
 - **Content-driven catalog**: subjects, units, sections and tests come from `content/<subject>/subject.json`, so adding a subject needs no code changes.
-- **Database**: a Google Sheet with four tabs and readable column names.
+- **Database**: a Google Sheet with six tabs and readable column names.
+- **Announcements** are queued in the Outbox sheet and sent by a time-driven trigger (`processOutbox`, every 10 minutes while emails are waiting).
+  Each run keeps 20 of the day's 100 emails for sign-up codes, so a long list simply continues the next day. The trigger removes itself when the Outbox is empty.
 
 ## Security design
 
@@ -71,9 +75,10 @@ frontend/*.html + ES modules   ── HTTPS POST ──►  backend (one Code.gs
 │           └── utils/        csv export
 ├── backend/
 │   ├── appsscript.json       Apps Script manifest (timezone, web app access)
-│   └── src/                  Config, Main (router), Auth, Users, Quiz, Admin, Security, Db, Validate, Mail, Errors, Util, Setup
+│   └── src/                  Config, Main (router), Auth, Users, Quiz, Admin, Notify, Security, Db, Validate, Mail, Errors, Util, Setup
 ├── content/                  One folder per subject (private, not committed)
-│   └── csf/                  subject.json · question-bank.json · CSF_MCQ_Bank_300.pdf
+│   ├── csf/                  subject.json · question-bank.json · CSF_MCQ_Bank_300.pdf
+│   └── eh/                   subject.json · question-bank.json · EH_MCQ_Bank_300.pdf
 ├── tools/
 │   ├── build-backend.mjs     Validates content and builds the single paste-ready dist/apps-script/Code.gs
 │   ├── dev-server.mjs        Runs the whole site locally (backend in a simulator)
@@ -81,7 +86,7 @@ frontend/*.html + ES modules   ── HTTPS POST ──►  backend (one Code.gs
 ├── tests/                    Backend tests (node --test)
 ├── docs/
 │   ├── DEPLOYMENT.md         Step-by-step setup
-│   ├── ADDING-A-SUBJECT.md   How to add Ethical Hacking, Digital Forensics, practicals…
+│   ├── ADDING-A-SUBJECT.md   How to add a subject (Digital Forensics, practicals…) and announce it
 │   └── subject-template/     Starter subject.json + question-bank.json
 └── dist/                     Generated Apps Script file (not committed)
 ```
@@ -95,7 +100,8 @@ npm run dev     # http://localhost:8787  (demo accounts use the password Passwor
 npm test        # build + backend test suite
 ```
 
-In local mode, verification codes are printed in the terminal instead of being emailed.
+In local mode, emails (verification codes and announcements) are printed in the terminal instead of being sent,
+and the background announcement sender runs every few seconds.
 
 ## Deploy
 
@@ -105,12 +111,13 @@ into its Apps Script editor, run `setup()`, deploy as a web app, put the URL in 
 ## Adding a subject
 
 See **[docs/ADDING-A-SUBJECT.md](docs/ADDING-A-SUBJECT.md)**: copy the template into `content/<id>/`, add questions,
-run `npm run build`, paste the new `Code.gs` and deploy a new version. No code changes are needed.
+run `npm run build`, paste the new `Code.gs` and deploy a new version. No code changes are needed. Then announce it from
+**Admin → Announcements**.
 
 ## Configuration
 
 Backend settings are in `backend/src/Config.gs`: admin emails, allowed email providers (add a college domain there),
-limits and session length. Subjects and tests are configured in `content/<subject>/subject.json`.
+limits, session length, the site URL used in emails, how long a subject counts as "New", and announcement sending limits. Subjects and tests are configured in `content/<subject>/subject.json`.
 
 ## License
 

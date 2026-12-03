@@ -5,10 +5,11 @@
  *
  *   node tools/dev-server.mjs [--port 8787] [--seed]
  *
- * Verification codes are printed in this terminal instead of being emailed.
+ * Emails (verification codes and announcements) are printed in this terminal instead of being sent.
+ * Background announcement sending runs every few seconds here instead of every 10 minutes.
  */
 import http from 'node:http';
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, extname, dirname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRuntime } from './gas-sim/index.mjs';
@@ -23,8 +24,30 @@ const rt = createRuntime({ srcDir: join(root, 'backend', 'src') });
 rt.setup();
 let mailCount = 0;
 
+// Every live subject's tests with their questions, read from content/<subject>/.
+function liveTests() {
+  const dir = join(root, 'content');
+  const out = [];
+  for (const id of readdirSync(dir)) {
+    const meta = join(dir, id, 'subject.json'), bankFile = join(dir, id, 'question-bank.json');
+    if (id.startsWith('_') || !existsSync(meta) || !existsSync(bankFile)) continue;
+    const subject = JSON.parse(readFileSync(meta, 'utf8'));
+    if (subject.status === 'coming-soon') continue;
+    const bank = JSON.parse(readFileSync(bankFile, 'utf8'));
+    for (const sec of subject.sections || []) for (const t of sec.tests || []) out.push({ subject: subject.id, testId: t.id, questions: bank[t.set] || [] });
+  }
+  return out;
+}
+
+function printMails() {
+  for (; mailCount < rt.mails.length; mailCount++) {
+    const m = rt.mails[mailCount];
+    console.log(`\n  [email to ${m.to}] ${m.subject}\n  ${m.body.split('\n').join('\n  ')}\n`);
+  }
+}
+
 function seed() {
-  const bank = JSON.parse(readFileSync(join(root, 'content', 'csf', 'question-bank.json'), 'utf8'));
+  const tests = liveTests();
   const people = [['Ansh Patel', 'anshpatel4204@gmail.com'], ['Riya Shah', 'riya.shah@gmail.com'], ['Karan Mehta', 'karan.mehta@outlook.com'],
     ['Priya Desai', 'priya.desai@yahoo.com'], ['Dev Joshi', 'dev.joshi@gmail.com'], ['Neha Patel', 'neha.p@icloud.com']];
   const tokens = people.map(([name, email]) => {
@@ -32,12 +55,15 @@ function seed() {
     return rt.post({ action: 'auth.registerVerify', email, code: rt.lastCode(email) }).data.token;
   });
   rt.clock.offset = -2 * 86400000; // place demo attempts in the past two days
-  const sets = { 'csf-u1': 'u1', 'csf-u2': 'u2', 'csf-u3': 'u3', 'csf-u4': 'u4', 'csf-u5': 'u5', 'csf-mock': 'mock' };
+  const bySubject = {};
+  tests.forEach((t) => { (bySubject[t.subject] = bySubject[t.subject] || []).push(t); });
   tokens.slice(1).forEach((token, i) => {
-    Object.keys(sets).slice(0, 2 + i).forEach((testId, j) => {
+    // everyone practises the first subject; every other student has also started the next ones
+    const mine = Object.values(bySubject).flatMap((list, n) => (n === 0 ? list.slice(0, 2 + i) : i % 2 ? list.slice(0, 1 + (i % 3)) : []));
+    mine.forEach(({ testId, questions }, j) => {
       const st = rt.post({ action: 'quiz.start', token, testId }).data;
       const skill = 0.45 + ((i * 7 + j * 3) % 10) / 20;
-      const answers = Object.fromEntries(bank[sets[testId]].map((q, k) => [q.id, ((k * 13 + i * 5 + j) % 100) / 100 < skill ? q.a : (q.a === 'a' ? 'c' : 'a')]));
+      const answers = Object.fromEntries(questions.map((q, k) => [q.id, ((k * 13 + i * 5 + j) % 100) / 100 < skill ? q.a : (q.a === 'a' ? 'c' : 'a')]));
       rt.advance(60 * 1000 * (18 + ((i * 7 + j * 11) % 35))); // time spent on the test
       rt.post({ action: 'quiz.submit', token, attemptToken: st.attempt.token, answers });
       rt.advance(60 * 60 * 1000); // gap before the next attempt
@@ -49,6 +75,13 @@ function seed() {
 }
 if (args.includes('--seed')) seed();
 
+// Stand-in for the Apps Script time-driven trigger that sends announcement emails.
+setInterval(() => {
+  if (!rt.triggers.length) return;
+  rt.runTriggers();
+  printMails();
+}, 3000);
+
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, `http://localhost:${port}`);
   if (u.pathname === '/api' && req.method === 'POST') {
@@ -56,10 +89,7 @@ const server = http.createServer((req, res) => {
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       const out = rt.post(body);
-      for (; mailCount < rt.mails.length; mailCount++) {
-        const m = rt.mails[mailCount];
-        console.log(`\n  [email to ${m.to}] ${m.subject}\n  ${m.body}\n`);
-      }
+      printMails();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out));
     });

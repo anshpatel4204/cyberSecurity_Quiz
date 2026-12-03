@@ -45,13 +45,20 @@ var Catalog = (function () {
     return (s && s.units && s.units[unit]) || '';
   }
 
+  // A live subject is "new" for CONFIG.NEW_SUBJECT_DAYS days after the addedOn date in its subject.json.
+  function isNew(s) {
+    if (!s || !s.addedOn || s.status !== 'live') return false;
+    var age = Date.now() - new Date(s.addedOn + 'T00:00:00').getTime();
+    return age >= 0 && age < CONFIG.NEW_SUBJECT_DAYS * 86400000;
+  }
+
   function subjectInfo(subjectId) {
     var s = subject(subjectId);
     return { id: subjectId, code: s ? s.code : String(subjectId).toUpperCase(), name: s ? s.name : subjectId };
   }
 
   return { subjects: subjects, subject: subject, tests: tests, findTest: findTest, questions: questions,
-    unitTotals: unitTotals, unitName: unitName, subjectInfo: subjectInfo };
+    unitTotals: unitTotals, unitName: unitName, subjectInfo: subjectInfo, isNew: isNew };
 })();
 
 var Quiz = (function () {
@@ -87,6 +94,7 @@ var Quiz = (function () {
       subjects: Catalog.subjects().map(function (s) {
         return {
           id: s.id, code: s.code, name: s.name, description: s.description, status: s.status, units: s.units,
+          addedOn: s.addedOn || null, isNew: Catalog.isNew(s),
           sections: s.sections.map(function (sec) {
             return {
               id: sec.id, name: sec.name, description: sec.description || '',

@@ -13,7 +13,7 @@ and access to the GitHub repository.
    - (Optional) Click **Project Settings (⚙)**, tick **Show "appsscript.json" manifest file in editor**, open it, and replace it with **`dist/apps-script/appsscript.json`**.
 4. Save (Ctrl+S). Choose the function **`setup`** in the toolbar and click **Run**.
    Approve the permission prompts (Google shows "unverified app" because it is your own script: click *Advanced → Go to … (unsafe)*).
-   The sheet now has four tabs: **Users, Attempts, Answers, AuditLog**.
+   The sheet now has six tabs: **Users, Attempts, Answers, AuditLog, Announcements, Outbox**.
 
 ## 2. Deploy the backend as a web app
 
@@ -45,14 +45,30 @@ Open the site and register with **anshpatel4204@gmail.com** (the address in `CON
 
 ## Updating later
 
-- **Backend code changed:** run `npm run build`, paste the new `dist/apps-script/Code.gs`, then **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**.
-  Editing the existing deployment keeps the same `/exec` URL.
+- **Backend code changed:** run `npm run build`, paste the new `dist/apps-script/Code.gs`, run **`setup()`** once (it adds any
+  new sheets or columns without touching existing data, and asks for any new permission), then
+  **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**. Editing the existing deployment keeps the same `/exec` URL.
 - **New subject:** see [ADDING-A-SUBJECT.md](ADDING-A-SUBJECT.md).
 - **Questions changed:** run `npm run build`, paste the new `dist/apps-script/Code.gs`, and deploy a new version the same way.
 - **Website changed:** push to `main`; GitHub Actions publishes it automatically.
 
 ## Limits to know
 
-- A free Gmail account can send **100 emails per day** from Apps Script. Only registration and password resets send email,
-  so this is enough for a class. The backend also caps codes at 60 per hour.
+- A free Gmail account can send **100 emails per day** from Apps Script (the count resets 24 hours after the first email).
+  Registration, password resets and announcements share it. Announcements always leave 20 for codes and continue the
+  next day if needed. The backend also caps codes at 60 per hour.
+- Announcements are sent by a **time-driven trigger** (`processOutbox`, every 10 minutes) that the portal installs when you
+  send one and removes when everything is sent. You can see it under **Triggers (⏰)** in the Apps Script editor.
 - Apps Script answers in about 1–2 seconds per request, which is fine for a quiz site.
+
+## Upgrading to v2.1 (Ethical Hacking + announcements)
+
+Do this once after pulling the version that added EH:
+
+1. `npm run build` (needs `content/csf/` and `content/eh/` on your computer) and copy **`dist/apps-script/Code.gs`**.
+2. In the Apps Script editor, replace everything in `Code.gs` with it and save.
+3. Run **`setup()`**. It adds the **EmailUpdates** column to Users and the **Announcements** and **Outbox** sheets,
+   keeping all existing rows. Approve the new permission ("Allow this application to run when you are not present").
+4. **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy** (same URL).
+5. Push the website (`frontend/`) so GitHub Actions publishes the new pages.
+6. Open **Admin → Announcements**, send yourself a test, then send the EH announcement.

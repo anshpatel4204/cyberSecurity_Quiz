@@ -19,7 +19,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = join(root, 'content');
 const SRC = join(root, 'backend', 'src');
 const DIST = join(root, 'dist', 'apps-script');
-const ORDER = ['Config', 'Errors', 'Util', 'Security', 'Db', 'Validate', 'Mail', 'Auth', 'Quiz', 'Users', 'Admin', 'Main', 'Setup'];
+const ORDER = ['Config', 'Errors', 'Util', 'Security', 'Db', 'Validate', 'Mail', 'Auth', 'Quiz', 'Users', 'Notify', 'Admin', 'Main', 'Setup'];
 const LETTERS = ['a', 'b', 'c', 'd'];
 
 const errors = [];
@@ -49,6 +49,9 @@ for (const folder of folders) {
   s.status = s.status || 'live';
   if (!['live', 'coming-soon'].includes(s.status)) fail(`${where}: status must be "live" or "coming-soon"`);
   s.order = Number.isFinite(s.order) ? s.order : 99;
+  if (s.addedOn !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(s.addedOn) || Number.isNaN(Date.parse(s.addedOn)))) {
+    fail(`${where}: addedOn must be a date like "2026-12-03"`);
+  }
   s.units = s.units || {};
   s.sections = s.sections || [];
 

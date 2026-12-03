@@ -49,7 +49,7 @@ var Auth = (function () {
 
   function publicUser(u) {
     return {
-      id: u.UserId, name: u.Name, email: u.Email, role: u.Role,
+      id: u.UserId, name: u.Name, email: u.Email, role: u.Role, emailUpdates: Util.wantsEmails(u),
       createdAt: Util.iso(u.CreatedAt), lastLoginAt: Util.iso(u.LastLoginAt)
     };
   }
@@ -108,7 +108,7 @@ var Auth = (function () {
         Name: data.name, Email: data.email, EmailKey: em.key,
         Role: CONFIG.ADMIN_EMAILS.map(function (x) { return String(x).toLowerCase(); }).indexOf(data.email) >= 0 ? 'admin' : 'student',
         Status: 'active', PasswordHash: data.hash, PasswordSalt: data.salt, SessionVersion: 1,
-        FailedLogins: 0, LockedUntil: '', CreatedAt: now, LastLoginAt: now
+        FailedLogins: 0, LockedUntil: '', CreatedAt: now, LastLoginAt: now, EmailUpdates: 'on'
       };
       Db.insert(USERS, u);
       return u;
