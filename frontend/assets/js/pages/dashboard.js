@@ -33,6 +33,24 @@ function newBanner(s) {
   return el;
 }
 
+// Several new subjects at once: one compact banner with a row per subject.
+function newSubjectsBanner(list) {
+  const el = h('section', { class: 'card new-banner multi', role: 'status' },
+    h('div', { class: 'head' },
+      h('h2', null, h('span', { class: 'badge ok', text: 'New' }), ` ${list.length} new subjects are live`),
+      h('button', { class: 'btn ghost close', type: 'button', 'aria-label': 'Hide the new subjects announcement', text: '✕',
+        onClick: () => { list.forEach((s) => dismiss(s.id)); el.remove(); } })),
+    h('div', { class: 'rows' }, list.map((s) => {
+      const tests = s.sections.flatMap((sec) => sec.tests);
+      const questions = tests.reduce((n, t) => n + t.questions, 0);
+      return h('a', { class: 'row-link', href: url('subject', { id: s.id }) },
+        h('span', { class: 'subject-icon', text: s.code }),
+        h('span', { class: 'grow' }, h('b', { text: s.name }), h('span', { class: 'muted small', text: `${tests.length} tests · ${questions} MCQs` })),
+        h('span', { class: 'go', text: 'Start →' }));
+    })));
+  return el;
+}
+
 function subjectCard(s) {
   const tests = s.sections.flatMap((sec) => sec.tests);
   if (s.status !== 'live') {
@@ -63,7 +81,7 @@ async function load() {
       && !x.sections.some((sec) => sec.tests.some((t) => t.attempts > 0)));
     mount(main,
       pageHead({ title: `Hi, ${user.name.split(' ')[0]}`, subtitle: 'Pick a subject and start practising.' }),
-      fresh.map(newBanner),
+      fresh.length > 1 ? newSubjectsBanner(fresh) : fresh.map(newBanner),
       h('div', { class: 'grid cols-4', style: { marginBottom: '22px' } },
         stat('Tests taken', String(s.totalAttempts)),
         stat('Average score', pct(s.avgPercent)),

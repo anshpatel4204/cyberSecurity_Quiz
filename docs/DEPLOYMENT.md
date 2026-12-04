@@ -61,14 +61,15 @@ Open the site and register with **anshpatel4204@gmail.com** (the address in `CON
   send one and removes when everything is sent. You can see it under **Triggers (⏰)** in the Apps Script editor.
 - Apps Script answers in about 1–2 seconds per request, which is fine for a quiz site.
 
-## Upgrading to v2.1 (Ethical Hacking + announcements)
+## Upgrading to v2.1 (Ethical Hacking, Digital Forensics + announcements)
 
-Do this once after pulling the version that added EH:
+Do this once after pulling the version that added EH and DF:
 
-1. `npm run build` (needs `content/csf/` and `content/eh/` on your computer) and copy **`dist/apps-script/Code.gs`**.
+1. `npm run build` (needs `content/csf/`, `content/eh/` and `content/df/` on your computer) and copy **`dist/apps-script/Code.gs`**.
 2. In the Apps Script editor, replace everything in `Code.gs` with it and save.
 3. Run **`setup()`**. It adds the **EmailUpdates** column to Users and the **Announcements** and **Outbox** sheets,
    keeping all existing rows. Approve the new permission ("Allow this application to run when you are not present").
 4. **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy** (same URL).
 5. Push the website (`frontend/`) so GitHub Actions publishes the new pages.
-6. Open **Admin → Announcements**, send yourself a test, then send the EH announcement.
+6. Open **Admin → Announcements**, send yourself a test, then announce EH. Only one announcement sends at a time:
+   announce DF after EH shows **Done**, or send one **General message** that covers both.

@@ -16,6 +16,15 @@
 .new-banner h2 { margin: 0; font-size: 1.05rem; }
 .new-banner p { margin: 3px 0 0; }
 .new-banner .close { font-size: 1.1rem; line-height: 1; padding: 6px 9px; }
+.card.new-banner.multi { display: block; }
+.new-banner.multi .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.new-banner.multi .rows { display: grid; gap: 8px; }
+.new-banner .row-link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface);
+  color: inherit; text-decoration: none; border: 1px solid var(--line); }
+.new-banner .row-link:hover { border-color: var(--brand); }
+.new-banner .row-link .subject-icon { width: 40px; height: 40px; font-size: .85rem; flex: none; }
+.new-banner .row-link .grow { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.new-banner .row-link .go { color: var(--brand); font-weight: 600; white-space: nowrap; }
 .subject-icon { width: 56px; height: 56px; border-radius: 14px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; }
 .section-option { display: flex; gap: 14px; align-items: center; }
 .section-option .icon { width: 44px; height: 44px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 800; }
@@ -67,6 +76,7 @@
   .card.new-banner { grid-template-columns: auto 1fr auto; gap: 12px; }
   .new-banner .close { grid-column: 3; grid-row: 1; align-self: start; }
   .new-banner .btn.primary { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .card.new-banner.multi { display: block; }
   .quiz-layout { grid-template-columns: 1fr; }
   .quiz-side { position: static; }
   .quiz-side .timer-card { display: none; }

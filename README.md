@@ -8,7 +8,7 @@ student's results, with an export to Excel, and can email students when a new su
 |---|---|
 | Cybersecurity Fundamentals & Network Security (CSF) | Live: Theory · Unit 1–5 + Full Mock (300 MCQs) |
 | Ethical Hacking & Penetration Testing (EH) | Live: Theory · Unit 1–5 + Full Mock (300 MCQs) |
-| Digital Forensics (DF) | Planned |
+| Digital Forensics & Incident Response (DF) | Live: Theory · Unit 1–5 + Full Mock (300 MCQs) |
 
 **Live site:** https://anshpatel4204.github.io/cyberSecurity_Quiz/
 
@@ -78,7 +78,8 @@ frontend/*.html + ES modules   ── HTTPS POST ──►  backend (one Code.gs
 │   └── src/                  Config, Main (router), Auth, Users, Quiz, Admin, Notify, Security, Db, Validate, Mail, Errors, Util, Setup
 ├── content/                  One folder per subject (private, not committed)
 │   ├── csf/                  subject.json · question-bank.json · CSF_MCQ_Bank_300.pdf
-│   └── eh/                   subject.json · question-bank.json · EH_MCQ_Bank_300.pdf
+│   ├── eh/                   subject.json · question-bank.json · EH_MCQ_Bank_300.pdf
+│   └── df/                   subject.json · question-bank.json · DF_MCQ_Bank_300.pdf
 ├── tools/
 │   ├── build-backend.mjs     Validates content and builds the single paste-ready dist/apps-script/Code.gs
 │   ├── dev-server.mjs        Runs the whole site locally (backend in a simulator)
@@ -86,7 +87,7 @@ frontend/*.html + ES modules   ── HTTPS POST ──►  backend (one Code.gs
 ├── tests/                    Backend tests (node --test)
 ├── docs/
 │   ├── DEPLOYMENT.md         Step-by-step setup
-│   ├── ADDING-A-SUBJECT.md   How to add a subject (Digital Forensics, practicals…) and announce it
+│   ├── ADDING-A-SUBJECT.md   How to add a subject (practicals, next semester…) and announce it
 │   └── subject-template/     Starter subject.json + question-bank.json
 └── dist/                     Generated Apps Script file (not committed)
 ```
