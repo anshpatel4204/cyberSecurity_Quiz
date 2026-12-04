@@ -3,6 +3,7 @@ export const PAGES = Object.freeze({
   login: 'index.html',
   dashboard: 'dashboard.html',
   subject: 'subject.html',
+  study: 'study.html',
   quiz: 'quiz.html',
   result: 'result.html',
   profile: 'profile.html',

@@ -41,6 +41,7 @@ function setup() {
   Security.secret();                    // creates the token-signing secret
   MailApp.getRemainingDailyQuota();     // triggers the email permission prompt
   ScriptApp.getProjectTriggers();       // triggers the permission prompt for background announcement sending
+  Study.check().forEach(function (line) { console.log(line); }); // asks to read Google Drive (study PDFs) and reports them
   console.log('Setup complete. Subjects: ' + Catalog.subjects().map(function (s) { return s.code + ' (' + s.status + ')'; }).join(', ') +
     '. Admin emails: ' + CONFIG.ADMIN_EMAILS.join(', '));
 }

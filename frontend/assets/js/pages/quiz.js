@@ -41,6 +41,7 @@ async function intro() {
       try {
         const res = await api('quiz.start', { testId });
         S = { attempt: res.attempt, questions: res.questions, order: shuffle(res.questions.map((q) => q.id)),
+          optOrder: Object.fromEntries(res.questions.map((q) => [q.id, shuffle(KEYS)])),
           answers: {}, flags: {}, idx: 0, endsAt: Date.now() + res.attempt.minutes * 60000 };
         save();
         runQuiz();
@@ -54,7 +55,7 @@ async function intro() {
         h('ul', { class: 'stack', style: { gap: '6px', paddingLeft: '18px', margin: '10px 0 18px' } },
           h('li', null, h('b', { text: `${test.questions} multiple-choice questions` }), ', 1 mark each, no negative marking.'),
           h('li', null, 'Time limit: ', h('b', { text: `${test.minutes} minutes` }), '. The test submits itself when the timer reaches zero.'),
-          h('li', { text: 'Questions appear in random order. You can go back, change answers and mark questions for review.' }),
+          h('li', { text: 'Questions and their options appear in random order, so learn the answer, not its letter. You can go back, change answers and mark questions for review.' }),
           h('li', null, 'Keyboard: ', h('span', { class: 'kbd', text: 'A' }), '–', h('span', { class: 'kbd', text: 'D' }), ' choose an option, ',
             h('span', { class: 'kbd', text: '←' }), ' ', h('span', { class: 'kbd', text: '→' }), ' move between questions.'),
           h('li', { text: 'Your answers are kept if the page refreshes. Your score is saved after you submit.' })),
@@ -117,10 +118,11 @@ function renderQuestion() {
   els.unit.textContent = `Unit ${q.unit}`;
   els.count.textContent = `Question ${S.idx + 1} of ${total}`;
   els.text.textContent = q.q;
-  mount(els.opts, KEYS.map((k) => {
+  // Options are shown in this attempt's shuffled order and labelled A–D by position; answers keep the real option key.
+  mount(els.opts, optionOrder(id).map((k, i) => {
     const selected = S.answers[id] === k;
     return h('button', { class: `opt${selected ? ' selected' : ''}`, role: 'radio', 'aria-checked': String(selected), onClick: () => choose(k) },
-      h('span', { class: 'key', text: k.toUpperCase() }), h('span', { text: q.o[k] }));
+      h('span', { class: 'key', text: KEYS[i].toUpperCase() }), h('span', { text: q.o[k] }));
   }));
   els.prev.disabled = S.idx === 0;
   els.next.textContent = S.idx === total - 1 ? 'Finish' : 'Next →';
@@ -136,6 +138,8 @@ function renderPalette() {
   })));
   els.answered.textContent = `${Object.keys(S.answers).length}/${S.order.length} answered`;
 }
+
+function optionOrder(id) { return (S.optOrder && S.optOrder[id]) || KEYS; }
 
 function choose(k) { S.answers[S.order[S.idx]] = k; save(); renderQuestion(); }
 function toggleFlag() { const id = S.order[S.idx]; S.flags[id] = !S.flags[id]; if (!S.flags[id]) delete S.flags[id]; save(); renderQuestion(); }
@@ -194,7 +198,8 @@ document.addEventListener('keydown', (e) => {
   if (document.querySelector('.modal-back') || /input|textarea|select/i.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   const map = { 1: 'a', 2: 'b', 3: 'c', 4: 'd' };
-  if (KEYS.includes(k) || map[k]) { e.preventDefault(); choose(map[k] || k); }
+  const pos = KEYS.indexOf(map[k] || k); // the Nth option on screen, whatever its real key
+  if (pos >= 0) { e.preventDefault(); choose(optionOrder(S.order[S.idx])[pos]); }
   else if (e.key === 'ArrowRight') move(1);
   else if (e.key === 'ArrowLeft') move(-1);
 });

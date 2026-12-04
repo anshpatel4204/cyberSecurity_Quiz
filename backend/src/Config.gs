@@ -44,6 +44,14 @@ var CONFIG = {
   // "addedOn" date in its subject.json.
   NEW_SUBJECT_DAYS: 14,
 
+  // Study material: the MCQ Book PDFs are kept in a private Google Drive folder with this exact name.
+  // Create the folder once and upload content/<subject>/<studyPdf> files into it (see docs/DEPLOYMENT.md).
+  STUDY: {
+    FOLDER_NAME: 'MCA Cyber Practice Portal - Study PDFs',
+    DOWNLOADS_PER_10_MIN: 10,    // per student
+    MAX_PDF_BYTES: 15 * 1024 * 1024
+  },
+
   // Announcement emails (admin panel → Announcements). Free Gmail accounts can email
   // 100 people a day from Apps Script; sign-up and password-reset codes use the same limit.
   ANNOUNCE: {

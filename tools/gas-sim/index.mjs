@@ -1,14 +1,14 @@
 /**
  * A small in-memory simulator of the Google Apps Script services this project uses
  * (SpreadsheetApp, CacheService, PropertiesService, LockService, MailApp, ScriptApp triggers,
- * Utilities, ContentService). It lets the backend run locally for tests and for the dev server.
+ * DriveApp (read-only folders and files), Utilities, ContentService). It lets the backend run locally for tests and for the dev server.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { randomUUID } from 'node:crypto';
 
-const ORDER = ['Config', 'Errors', 'Util', 'Security', 'Db', 'Validate', 'Mail', 'Auth', 'Quiz', 'Users', 'Notify', 'Admin', 'Main', 'Setup'];
+const ORDER = ['Config', 'Errors', 'Util', 'Security', 'Db', 'Validate', 'Mail', 'Auth', 'Quiz', 'Study', 'Users', 'Notify', 'Admin', 'Main', 'Setup'];
 
 class Range {
   constructor(sheet, row, col, rows, cols) { Object.assign(this, { sheet, row, col, rows, cols }); }
@@ -81,6 +81,36 @@ export function createRuntime({ srcDir, mailQuota = 100, log = false } = {}) {
   const cache = new Map();
   const props = new Map();
   const mails = [];
+  // Read-only Google Drive stand-in: folders with files. Tests and the dev server add folders through rt.drive.
+  const driveFolders = [];
+  let driveSeq = 0;
+  const iterate = (list) => { let i = 0; return { hasNext: () => i < list.length, next: () => list[i++] }; };
+  const fileApi = (f) => ({
+    getId: () => f.id, getName: () => f.name, isTrashed: () => !!f.trashed, getSize: () => f.bytes.length,
+    getBlob: () => ({ getBytes: () => Array.from(f.bytes, (b) => (b > 127 ? b - 256 : b)) })
+  });
+  const folderApi = (d) => ({
+    getId: () => d.id, getName: () => d.name, isTrashed: () => !!d.trashed, getUrl: () => `https://drive.google.com/drive/folders/${d.id}`,
+    getFilesByName: (n) => iterate(d.files.filter((f) => f.name === n).map(fileApi))
+  });
+  const driveApp = {
+    getFolderById(id) {
+      const d = driveFolders.find((x) => x.id === id);
+      if (!d) throw new Error('No item with the given ID could be found, or you do not have permission to access it.');
+      return folderApi(d);
+    },
+    getFoldersByName: (name) => iterate(driveFolders.filter((x) => x.name === name).map(folderApi))
+  };
+  const drive = {
+    folders: driveFolders,
+    /** addFolder('Name', { 'EH_MCQ_Book.pdf': Buffer }) → folder record (set .trashed = true to simulate deletion) */
+    addFolder(name, files = {}) {
+      const d = { id: `folder-${++driveSeq}`, name, trashed: false,
+        files: Object.entries(files).map(([n, bytes]) => ({ id: `file-${++driveSeq}`, name: n, bytes: Uint8Array.from(bytes), trashed: false })) };
+      driveFolders.push(d);
+      return d;
+    }
+  };
   const triggers = [];
   let quota = mailQuota;
   let triggerSeq = 0;
@@ -130,7 +160,8 @@ export function createRuntime({ srcDir, mailQuota = 100, log = false } = {}) {
         return builder;
       }
     },
-    Utilities: { getUuid: () => randomUUID(), sleep: () => {} },
+    Utilities: { getUuid: () => randomUUID(), sleep: () => {}, base64Encode: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64') },
+    DriveApp: driveApp,
     ContentService: {
       MimeType: { JSON: 'application/json' },
       createTextOutput: (s) => ({ content: s, setMimeType() { return this; }, getContent() { return this.content; } })
@@ -145,7 +176,7 @@ export function createRuntime({ srcDir, mailQuota = 100, log = false } = {}) {
   vm.runInContext(code, context, { filename: 'backend.gs' });
 
   return {
-    context, ss, mails, cache, clock, triggers,
+    context, ss, mails, cache, clock, triggers, drive,
     /** Runs every installed time-driven trigger once, like Apps Script would on schedule. */
     runTriggers() { triggers.slice().forEach((t) => context[t.getHandlerFunction()]({ triggerUid: t.getUniqueId() })); },
     setQuota(n) { quota = n; },

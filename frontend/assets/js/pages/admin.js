@@ -53,8 +53,11 @@ async function overview() {
           { key: 'code', label: 'Subject', render: (r) => h('span', { class: 'row', title: r.name }, subjectBadge(r.code),
             r.status === 'live' ? null : h('span', { class: 'badge warn', text: 'soon' })) },
           { key: 'attempts', label: 'Attempts', num: true },
-          { key: 'avgPercent', label: 'Average', num: true, render: (r) => (r.avgPercent === null ? '—' : percentBadge(r.avgPercent)) }
-        ] }))),
+          { key: 'avgPercent', label: 'Average', num: true, render: (r) => (r.avgPercent === null ? '—' : percentBadge(r.avgPercent)) },
+          { key: 'studyReads', label: 'Book', num: true, render: (r) => String(r.studyReads || 0) },
+          { key: 'studyDownloads', label: 'PDF', num: true, render: (r) => String(r.studyDownloads || 0) }
+        ] }),
+        h('p', { class: 'muted small', style: { margin: '10px 0 0' }, text: 'Book = MCQ Book opened online · PDF = MCQ Book PDF downloads.' }))),
     h('h3', { style: { marginTop: '22px' }, text: 'Class average by unit' }),
     h('div', { class: 'grid cols-2', style: { alignItems: 'start' } },
       d.subjects.filter((x) => x.status === 'live').map((x) => h('section', { class: 'card' },
