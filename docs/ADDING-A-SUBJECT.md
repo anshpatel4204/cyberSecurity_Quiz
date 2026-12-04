@@ -7,7 +7,7 @@ pick up a new subject automatically. No code changes are needed.
 
 ```
 content/
-└── df/                       ← folder name = subject id (short, lowercase)
+└── ma/                       ← folder name = subject id (short, lowercase)
     ├── subject.json          ← copy from docs/subject-template/subject.json
     └── question-bank.json    ← copy from docs/subject-template/question-bank.json
 ```
@@ -16,17 +16,17 @@ content/
 
 | Field | Meaning |
 |---|---|
-| `id` | Same as the folder name, e.g. `df` |
-| `code` | Short label shown on badges, e.g. `DF` |
+| `id` | Same as the folder name, e.g. `ma` |
+| `code` | Short label shown on badges, e.g. `MA` |
 | `name`, `description` | Shown on the dashboard |
-| `order` | Position on the dashboard (CSF is 1, EH is 2) |
+| `order` | Position on the dashboard (CSF is 1, EH is 2, DF is 3) |
 | `status` | `live` (tests available) or `coming-soon` (card shown, tests hidden) |
 | `addedOn` | Optional date the subject went live, e.g. `"2026-12-03"`. For 14 days (`CONFIG.NEW_SUBJECT_DAYS`) it shows a **New** badge and a dashboard banner |
 | `units` | Unit number → unit name, e.g. `{ "1": "Foundations & Legal Framework" }` |
 | `sections` | e.g. `Theory` and later `Practical`, each with its list of tests |
 
-Each test: `{ "id": "df-u1", "set": "u1", "unit": 1, "title": "Unit 1 · …", "minutes": 60 }`.
-`content/eh/subject.json` is a complete working example.
+Each test: `{ "id": "ma-u1", "set": "u1", "unit": 1, "title": "Unit 1 · …", "minutes": 60 }`.
+`content/eh/subject.json` and `content/df/subject.json` are complete working examples.
 Use `"unit": null` for a mock test that mixes units. The test `id` must start with the subject id.
 
 Tip: to announce a subject before its questions are ready, add only `subject.json` with `"status": "coming-soon"`
@@ -39,7 +39,7 @@ One array per `set` used by the tests:
 ```json
 {
   "u1": [
-    { "id": "df-u1-q01", "unit": 1, "q": "Question?", "o": { "a": "…", "b": "…", "c": "…", "d": "…" }, "a": "b", "e": "Why B is correct." }
+    { "id": "ma-u1-q01", "unit": 1, "q": "Question?", "o": { "a": "…", "b": "…", "c": "…", "d": "…" }, "a": "b", "e": "Why B is correct." }
   ]
 }
 ```

@@ -15,6 +15,8 @@ const SRC = join(root, 'backend', 'src');
 const BANK = JSON.parse(readFileSync(join(root, 'content', 'csf', 'question-bank.json'), 'utf8'));
 const EH_BANK = JSON.parse(readFileSync(join(root, 'content', 'eh', 'question-bank.json'), 'utf8'));
 const EH_META = JSON.parse(readFileSync(join(root, 'content', 'eh', 'subject.json'), 'utf8'));
+const DF_BANK = JSON.parse(readFileSync(join(root, 'content', 'df', 'question-bank.json'), 'utf8'));
+const DF_META = JSON.parse(readFileSync(join(root, 'content', 'df', 'subject.json'), 'utf8'));
 const DAY = 86400000;
 
 function fresh() { const rt = createRuntime({ srcDir: SRC }); rt.setup(); return rt; }
@@ -139,7 +141,7 @@ test('quiz: catalog, start without answers, submit, idempotent, review', () => {
   const rt = fresh();
   const { token } = register(rt);
   const cat = ok(rt.post({ action: 'quiz.catalog', token }));
-  assert.deepEqual(cat.subjects.map((x) => x.code), ['CSF', 'EH']);
+  assert.deepEqual(cat.subjects.map((x) => x.code), ['CSF', 'EH', 'DF']);
   assert.equal(cat.subjects[0].isNew, false, 'CSF has no addedOn date');
   assert.equal(cat.subjects[0].units['2'], 'Networking Fundamentals');
   assert.equal(cat.subjects[0].sections[0].name, 'Theory');
@@ -274,14 +276,14 @@ test('multiple subjects: separate catalog entries, stats per subject, coming-soo
   const rt = fresh();
   const QB = rt.context.QUESTION_BANK;
   QB.subjects.push(
-    { id: 'df', code: 'DF', name: 'Digital Forensics', description: 'Soon', status: 'coming-soon', order: 3, units: {},
-      sections: [{ id: 'theory', name: 'Theory', description: '', tests: [{ id: 'df-u1', set: 'df/u1', unit: null, title: 'Soon', minutes: 30, questions: 0 }] }] });
+    { id: 'pr', code: 'PR', name: 'Practicals', description: 'Soon', status: 'coming-soon', order: 4, units: {},
+      sections: [{ id: 'theory', name: 'Theory', description: '', tests: [{ id: 'pr-u1', set: 'pr/u1', unit: null, title: 'Soon', minutes: 30, questions: 0 }] }] });
   const admin = register(rt, { name: 'Ansh Patel', email: 'anshpatel4204@gmail.com' });
   const { token } = register(rt);
 
   const cat = ok(rt.post({ action: 'quiz.catalog', token }));
-  assert.deepEqual(cat.subjects.map((s) => `${s.code}:${s.status}`), ['CSF:live', 'EH:live', 'DF:coming-soon']);
-  fail(rt.post({ action: 'quiz.start', token, testId: 'df-u1' }), 'NOT_FOUND');
+  assert.deepEqual(cat.subjects.map((s) => `${s.code}:${s.status}`), ['CSF:live', 'EH:live', 'DF:live', 'PR:coming-soon']);
+  fail(rt.post({ action: 'quiz.start', token, testId: 'pr-u1' }), 'NOT_FOUND');
 
   const a = ok(rt.post({ action: 'quiz.start', token, testId: 'csf-u1' }));
   ok(rt.post({ action: 'quiz.submit', token, attemptToken: a.attempt.token, answers: Object.fromEntries(BANK.u1.slice(0, 40).map((q) => [q.id, q.a])) }));
@@ -296,7 +298,7 @@ test('multiple subjects: separate catalog entries, stats per subject, coming-soo
   assert.deepEqual([me.stats.weakest.subjectCode, me.stats.weakest.unit], ['EH', 1]);
 
   const ov = ok(rt.post({ action: 'admin.overview', token: admin.token }));
-  assert.deepEqual(ov.subjects.map((s) => [s.code, s.attempts]), [['CSF', 1], ['EH', 1], ['DF', 0]]);
+  assert.deepEqual(ov.subjects.map((s) => [s.code, s.attempts]), [['CSF', 1], ['EH', 1], ['DF', 0], ['PR', 0]]);
   assert.equal(ov.perTest.find((t) => t.testId === 'eh-u1').subjectCode, 'EH');
   assert.equal(ov.perTest.filter((t) => t.subjectCode === 'EH').length, 6);
   const att = ok(rt.post({ action: 'admin.attempts', token: admin.token }));
@@ -330,6 +332,36 @@ test('EH: real question bank, 6 tests, mock covers all 5 units, "New" for 14 day
   rt.advance(14 * DAY);
   const again = ok(rt.post({ action: 'auth.login', email: 'riya.shah@gmail.com', password: 'Secure123' }));
   assert.equal(ok(rt.post({ action: 'quiz.catalog', token: again.token })).subjects.find((x) => x.id === 'eh').isNew, false);
+});
+
+test('DF: real question bank, 6 tests, mock covers all 5 units, unit names, "New" badge and announcement draft', () => {
+  const rt = fresh();
+  rt.clock.offset = new Date(`${DF_META.addedOn}T00:00:00`).getTime() + DAY - Date.now();
+  const admin = register(rt, { name: 'Ansh Patel', email: 'anshpatel4204@gmail.com' });
+  const { token } = register(rt);
+  const df = ok(rt.post({ action: 'quiz.catalog', token })).subjects.find((x) => x.id === 'df');
+  assert.equal(df.name, 'Digital Forensics & Incident Response');
+  assert.equal(df.status, 'live');
+  assert.equal(df.isNew, true);
+  assert.deepEqual(df.sections[0].tests.map((t) => [t.id, t.questions]),
+    [['df-u1', 50], ['df-u2', 50], ['df-u3', 50], ['df-u4', 50], ['df-u5', 50], ['df-mock', 50]]);
+
+  const st = ok(rt.post({ action: 'quiz.start', token, testId: 'df-mock' }));
+  assert.equal(st.attempt.subjectCode, 'DF');
+  assert.ok(st.questions.every((q) => q.a === undefined && q.e === undefined));
+  const answers = Object.fromEntries(DF_BANK.mock.map((q) => [q.id, q.unit === 2 ? 'z' : q.a]));
+  const res = ok(rt.post({ action: 'quiz.submit', token, attemptToken: st.attempt.token, answers }));
+  assert.equal(res.attempt.score, 40);
+  assert.deepEqual(res.attempt.units.map((u) => [u.unit, u.correct, u.total]), [[1, 10, 10], [2, 0, 10], [3, 10, 10], [4, 10, 10], [5, 10, 10]]);
+  assert.deepEqual(res.attempt.units.map((u) => u.name), ['Foundations of Digital Forensics', 'Evidence Acquisition & Data Recovery',
+    'Windows & Linux Forensics', 'Network Forensics & Log Analysis', 'Incident Response & Forensic Reporting']);
+  assert.equal(rt.sheet('Attempts')[0].Subject, 'df');
+
+  const draft = ok(rt.post({ action: 'admin.announcements', token: admin.token })).drafts.find((d) => d.subjectId === 'df');
+  assert.equal(draft.isNew, true);
+  assert.equal(draft.announced, false);
+  assert.match(draft.title, /Digital Forensics & Incident Response/);
+  assert.match(draft.message, /300 MCQs in total/);
 });
 
 test('email updates: on by default, can be switched off and on, old rows without a value count as on', () => {
