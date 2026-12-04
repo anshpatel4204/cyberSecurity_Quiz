@@ -73,6 +73,20 @@ function seed() {
   mailCount = rt.mails.length;
   console.log('Seeded demo data. Every demo account uses the password: Password123');
 }
+// Stand-in for the private Google Drive folder that holds the study PDFs: every content/<id>/<studyPdf> on disk.
+(() => {
+  const files = {};
+  const dir = join(root, 'content');
+  for (const id of readdirSync(dir)) {
+    const meta = join(dir, id, 'subject.json');
+    if (!existsSync(meta)) continue;
+    const { studyPdf } = JSON.parse(readFileSync(meta, 'utf8'));
+    if (studyPdf && existsSync(join(dir, id, studyPdf))) files[studyPdf] = readFileSync(join(dir, id, studyPdf));
+  }
+  rt.drive.addFolder(rt.context.CONFIG.STUDY.FOLDER_NAME, files);
+  console.log(`  Study PDFs available locally: ${Object.keys(files).join(', ') || 'none (run tools/build-study-pdfs.py)'}`);
+})();
+
 if (args.includes('--seed')) seed();
 
 // Stand-in for the Apps Script time-driven trigger that sends announcement emails.

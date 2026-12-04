@@ -14,6 +14,8 @@ and access to the GitHub repository.
 4. Save (Ctrl+S). Choose the function **`setup`** in the toolbar and click **Run**.
    Approve the permission prompts (Google shows "unverified app" because it is your own script: click *Advanced → Go to … (unsafe)*).
    The sheet now has six tabs: **Users, Attempts, Answers, AuditLog, Announcements, Outbox**.
+5. Upload the MCQ Book PDFs (see [MCQ Book PDFs](#mcq-book-pdfs) below). The tests work without them; only the
+   **Download PDF** button needs them.
 
 ## 2. Deploy the backend as a web app
 
@@ -43,6 +45,22 @@ To check it, open that URL in the browser: it should show `{"ok":true,"data":{"s
 Open the site and register with **anshpatel4204@gmail.com** (the address in `CONFIG.ADMIN_EMAILS`). That account gets the
 **Admin** tab automatically. To make someone else an admin later, change their **Role** cell in the **Users** sheet to `admin`.
 
+## MCQ Book PDFs
+
+Each subject's MCQ Book can be read online from the site (that needs nothing extra). The **Download PDF** button sends a
+PDF from a **private Google Drive folder** in the same Google account as the script:
+
+1. Build the PDFs: `python3 tools/build-study-pdfs.py` (needs Python 3 and Google Chrome; set `CHROME=` to its path if it
+   is not found). It writes `content/csf/CSF_MCQ_Book.pdf`, `content/eh/EH_MCQ_Book.pdf` and `content/df/DF_MCQ_Book.pdf`.
+2. In Google Drive, create a folder named exactly **MCA Cyber Practice Portal - Study PDFs** and upload those three files
+   (keep the file names). Do **not** share the folder: the script reads it as you, and students can only get the files
+   through the site after logging in.
+3. Run **`setup()`** in the Apps Script editor. Approve the Google Drive permission (read-only). The execution log shows the
+   folder link and **OK** or **MISSING** for every subject's PDF.
+
+To update a PDF later, upload the new file to the same folder and delete (or rename) the old one. No new deployment is needed.
+If a PDF is missing, students see "The CSF PDF is not available yet" (with that subject's code) and can still read the book online.
+
 ## Updating later
 
 - **Backend code changed:** run `npm run build`, paste the new `dist/apps-script/Code.gs`, run **`setup()`** once (it adds any
@@ -61,15 +79,18 @@ Open the site and register with **anshpatel4204@gmail.com** (the address in `CON
   send one and removes when everything is sent. You can see it under **Triggers (⏰)** in the Apps Script editor.
 - Apps Script answers in about 1–2 seconds per request, which is fine for a quiz site.
 
-## Upgrading to v2.1 (Ethical Hacking, Digital Forensics + announcements)
+## Upgrading to v2.1 (Ethical Hacking, Digital Forensics, MCQ Books + announcements)
 
-Do this once after pulling the version that added EH and DF:
+Do this once after pulling the version that added EH, DF and the MCQ Books:
 
 1. `npm run build` (needs `content/csf/`, `content/eh/` and `content/df/` on your computer) and copy **`dist/apps-script/Code.gs`**.
 2. In the Apps Script editor, replace everything in `Code.gs` with it and save.
-3. Run **`setup()`**. It adds the **EmailUpdates** column to Users and the **Announcements** and **Outbox** sheets,
-   keeping all existing rows. Approve the new permission ("Allow this application to run when you are not present").
-4. **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy** (same URL).
-5. Push the website (`frontend/`) so GitHub Actions publishes the new pages.
-6. Open **Admin → Announcements**, send yourself a test, then announce EH. Only one announcement sends at a time:
+3. Create the Drive folder **MCA Cyber Practice Portal - Study PDFs** and upload `content/csf/CSF_MCQ_Book.pdf`,
+   `content/eh/EH_MCQ_Book.pdf` and `content/df/DF_MCQ_Book.pdf` (see [MCQ Book PDFs](#mcq-book-pdfs)).
+4. Run **`setup()`**. It adds the **EmailUpdates** column to Users and the **Announcements** and **Outbox** sheets,
+   keeping all existing rows. Approve the new permissions ("Allow this application to run when you are not present" and
+   "See and download all your Google Drive files"). Check the log: all three MCQ Books should say **OK**.
+5. **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy** (same URL).
+6. Push the website (`frontend/`) so GitHub Actions publishes the new pages.
+7. Open **Admin → Announcements**, send yourself a test, then announce EH. Only one announcement sends at a time:
    announce DF after EH shows **Done**, or send one **General message** that covers both.

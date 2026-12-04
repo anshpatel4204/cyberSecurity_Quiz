@@ -14,8 +14,8 @@ const main = shell({ active: 'dashboard', title: 'Result', narrow: true });
 const MESSAGES = {
   ok: 'Excellent. You are well prepared for this unit.',
   brand: 'Good work. Review the questions you missed below.',
-  warn: 'Fair. Revise the weaker topics and try again.',
-  bad: 'Needs work. Go through the slides again, then retake the test.'
+  warn: 'Fair. Revise the weaker topics in the MCQ Book and try again.',
+  bad: 'Needs work. Read this test in the MCQ Book and go through the slides again, then retake the test.'
 };
 
 function reviewItem(q, i) {
@@ -29,7 +29,7 @@ function reviewItem(q, i) {
     ['a', 'b', 'c', 'd'].map((k) => {
       const isRight = k === q.a, isMine = k === q.chosen;
       return h('div', { class: `review-opt${isRight ? ' correct' : isMine ? ' wrong' : ''}` },
-        h('b', { text: `${k.toUpperCase()}.` }), h('span', { text: q.o[k] }),
+        h('span', { class: 'mark', 'aria-hidden': 'true', text: isRight ? '✓' : isMine ? '✗' : '•' }), h('span', { text: q.o[k] }),
         isRight ? h('span', { class: 'tag', text: isMine ? 'Your answer ✓' : 'Correct answer' }) : isMine ? h('span', { class: 'tag', text: 'Your answer' }) : null);
     }),
     h('div', { class: 'explain' }, h('b', { text: 'Why: ' }), q.e));
@@ -67,6 +67,7 @@ function render(res) {
           h('p', { class: 'small muted' }, `Time taken: ${duration(a.timeTakenSec)} · Submitted ${dateTime(a.submittedAt)}`),
           h('div', { class: 'row' },
             h('a', { class: 'btn primary', href: url('quiz', { test: a.testId }), text: 'Retake test' }),
+            h('a', { class: 'btn', href: url('study', { id: a.subjectId, test: a.testId }), text: 'Read in MCQ Book' }),
             h('a', { class: 'btn', href: url('subject', { id: a.subjectId }), text: `All ${a.subjectCode} tests` }))))),
     a.units.length > 1 ? h('section', { class: 'card', style: { marginTop: '16px' } },
       h('h2', { text: 'Unit-wise score' }),

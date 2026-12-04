@@ -65,7 +65,9 @@ var Notify = (function () {
       title: 'New subject on ' + CONFIG.APP_NAME + ': ' + s.name,
       message: s.name + ' (' + s.code + ') is now live on ' + CONFIG.APP_NAME + '.\n\n' +
         'What you can practise:\n' + tests.map(function (t) { return '• ' + t.title + ' (' + t.questions + ' MCQs)'; }).join('\n') + '\n\n' +
-        total + ' MCQs in total. After you submit a test you see the correct answers with explanations.\n\n' +
+        total + ' MCQs in total. Read them first in the ' + s.code + ' MCQ Book (every question with its answer and explanation, ' +
+        'online' + (s.studyPdf ? ' or as a PDF' : '') + '), then take the tests. The options are shuffled in every test, ' +
+        'so learn the answer, not its letter.\n\n' +
         'Log in and start with Unit 1. All the best for your exams!'
     };
   }

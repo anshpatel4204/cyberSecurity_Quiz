@@ -21,6 +21,7 @@ content/
 | `name`, `description` | Shown on the dashboard |
 | `order` | Position on the dashboard (CSF is 1, EH is 2, DF is 3) |
 | `status` | `live` (tests available) or `coming-soon` (card shown, tests hidden) |
+| `studyPdf` | Optional MCQ Book PDF file name, e.g. `"MA_MCQ_Book.pdf"`. Shows the **Download PDF** button (see step 4). Reading the book online works without it |
 | `addedOn` | Optional date the subject went live, e.g. `"2026-12-03"`. For 14 days (`CONFIG.NEW_SUBJECT_DAYS`) it shows a **New** badge and a dashboard banner |
 | `units` | Unit number → unit name, e.g. `{ "1": "Foundations & Legal Framework" }` |
 | `sections` | e.g. `Theory` and later `Practical`, each with its list of tests |
@@ -56,6 +57,16 @@ npm run dev        # try it locally at http://localhost:8787
 
 Then paste the new `dist/apps-script/Code.gs` into the Apps Script editor and use
 **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**. The website itself does not need to change.
+
+**MCQ Book PDF** (if you set `studyPdf`):
+
+```bash
+python3 tools/build-study-pdfs.py ma   # writes content/ma/MA_MCQ_Book.pdf (needs Python 3 + Google Chrome)
+```
+
+Upload that file to the private Drive folder **MCA Cyber Practice Portal - Study PDFs** and run `setup()` once: the log
+shows **OK** next to the subject. The PDF follows the same layout as the tests (Unit 1–5, then the Full Mock).
+Rebuild and re-upload it whenever the questions change.
 
 ## 5. Tell the students
 

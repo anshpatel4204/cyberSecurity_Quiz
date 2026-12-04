@@ -94,7 +94,7 @@ var Quiz = (function () {
       subjects: Catalog.subjects().map(function (s) {
         return {
           id: s.id, code: s.code, name: s.name, description: s.description, status: s.status, units: s.units,
-          addedOn: s.addedOn || null, isNew: Catalog.isNew(s),
+          addedOn: s.addedOn || null, isNew: Catalog.isNew(s), hasStudyPdf: !!s.studyPdf,
           sections: s.sections.map(function (sec) {
             return {
               id: sec.id, name: sec.name, description: sec.description || '',

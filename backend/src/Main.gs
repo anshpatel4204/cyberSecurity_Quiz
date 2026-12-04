@@ -15,6 +15,8 @@ var ROUTES = {
   'user.me': function (r) { return Users.me(r); },
   'user.updateProfile': function (r) { return Users.updateProfile(r); },
   'user.updatePreferences': function (r) { return Users.updatePreferences(r); },
+  'study.book': function (r) { return Study.book(r); },
+  'study.pdf': function (r) { return Study.pdf(r); },
   'user.changePassword': function (r) { return Users.changePassword(r); },
 
   'quiz.catalog': function (r) { return Quiz.catalog(r); },

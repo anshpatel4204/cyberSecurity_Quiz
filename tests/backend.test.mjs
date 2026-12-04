@@ -362,6 +362,65 @@ test('DF: real question bank, 6 tests, mock covers all 5 units, unit names, "New
   assert.equal(draft.announced, false);
   assert.match(draft.title, /Digital Forensics & Incident Response/);
   assert.match(draft.message, /300 MCQs in total/);
+  assert.match(draft.message, /DF MCQ Book .* or as a PDF/);
+});
+
+test('study book: login only, every test of a subject with answers and explanations, counted for the admin', () => {
+  const rt = fresh();
+  const admin = register(rt, { name: 'Ansh Patel', email: 'anshpatel4204@gmail.com' });
+  const { token } = register(rt);
+  fail(rt.post({ action: 'study.book', subjectId: 'eh' }), 'AUTH_REQUIRED');
+  fail(rt.post({ action: 'study.book', token, subjectId: 'zz' }), 'NOT_FOUND');
+  const b = ok(rt.post({ action: 'study.book', token, subjectId: 'eh' }));
+  assert.deepEqual([b.subject.code, b.subject.pdf], ['EH', 'EH_MCQ_Book.pdf']);
+  assert.deepEqual(b.tests.map((t) => [t.id, t.questions.length]),
+    [['eh-u1', 50], ['eh-u2', 50], ['eh-u3', 50], ['eh-u4', 50], ['eh-u5', 50], ['eh-mock', 50]]);
+  const q = b.tests[0].questions[0];
+  assert.equal(q.id, EH_BANK.u1[0].id);
+  assert.equal(q.a, EH_BANK.u1[0].a);
+  assert.equal(q.e, EH_BANK.u1[0].e);
+  ok(rt.post({ action: 'study.book', token, subjectId: 'df' }));
+  const cat = ok(rt.post({ action: 'quiz.catalog', token }));
+  assert.deepEqual(cat.subjects.map((x) => x.hasStudyPdf), [true, true, true]);
+  const ov = ok(rt.post({ action: 'admin.overview', token: admin.token }));
+  assert.deepEqual(ov.subjects.map((x) => [x.code, x.studyReads, x.studyDownloads]), [['CSF', 0, 0], ['EH', 1, 0], ['DF', 1, 0]]);
+});
+
+test('study PDF: served from the private Drive folder to logged-in students, audited and rate limited', () => {
+  const rt = fresh();
+  const admin = register(rt, { name: 'Ansh Patel', email: 'anshpatel4204@gmail.com' });
+  const { token, user } = register(rt);
+  fail(rt.post({ action: 'study.pdf', subjectId: 'eh' }), 'AUTH_REQUIRED');
+  fail(rt.post({ action: 'study.pdf', token, subjectId: 'eh' }), 'STUDY_NOT_READY', 'no Drive folder yet');
+
+  const pdfBytes = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.from([0xff, 0xd8, 0x80, 0x00]), Buffer.from('\n%%EOF')]);
+  const folder = rt.drive.addFolder('MCA Cyber Practice Portal - Study PDFs', { 'EH_MCQ_Book.pdf': pdfBytes });
+  fail(rt.post({ action: 'study.pdf', token, subjectId: 'df' }), 'STUDY_NOT_READY', 'DF file not uploaded');
+  const r = ok(rt.post({ action: 'study.pdf', token, subjectId: 'eh' }));
+  assert.equal(r.name, 'EH_MCQ_Book.pdf');
+  assert.equal(r.mime, 'application/pdf');
+  assert.equal(r.size, pdfBytes.length);
+  assert.ok(Buffer.from(r.data, 'base64').equals(pdfBytes), 'bytes survive the base64 round trip, including bytes above 127');
+
+  // the folder is remembered by id: renaming it keeps downloads working
+  folder.name = 'Renamed by the owner';
+  ok(rt.post({ action: 'study.pdf', token, subjectId: 'eh' }));
+  // a trashed folder is not used
+  folder.trashed = true;
+  fail(rt.post({ action: 'study.pdf', token, subjectId: 'eh' }), 'STUDY_NOT_READY');
+  rt.drive.addFolder('MCA Cyber Practice Portal - Study PDFs', { 'EH_MCQ_Book.pdf': pdfBytes, 'DF_MCQ_Book.pdf': pdfBytes });
+  ok(rt.post({ action: 'study.pdf', token, subjectId: 'df' }));
+
+  const audits = rt.sheet('AuditLog').filter((x) => x.Event === 'STUDY_DOWNLOAD');
+  assert.deepEqual(audits.map((x) => [x.Email, x.Detail]), [[user.email, 'EH · EH_MCQ_Book.pdf'], [user.email, 'EH · EH_MCQ_Book.pdf'], [user.email, 'DF · DF_MCQ_Book.pdf']]);
+  const ov = ok(rt.post({ action: 'admin.overview', token: admin.token }));
+  assert.deepEqual(ov.subjects.map((x) => [x.code, x.studyDownloads]), [['CSF', 0], ['EH', 2], ['DF', 1]]);
+
+  // 6 requests so far (failed ones count too, so nobody can hammer Drive); 4 more reach the limit of 10
+  for (let i = 0; i < 4; i++) ok(rt.post({ action: 'study.pdf', token, subjectId: 'eh' }));
+  fail(rt.post({ action: 'study.pdf', token, subjectId: 'eh' }), 'RATE_LIMITED', '10 requests per 10 minutes');
+  rt.advance(11 * 60000);
+  ok(rt.post({ action: 'study.pdf', token, subjectId: 'eh' }));
 });
 
 test('email updates: on by default, can be switched off and on, old rows without a value count as on', () => {

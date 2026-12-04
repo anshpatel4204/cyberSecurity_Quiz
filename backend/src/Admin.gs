@@ -44,8 +44,9 @@ var Admin = (function () {
 
     var subjects = Catalog.subjects().map(function (s) {
       var stats = Stats.subject(s.id, attempts.filter(function (a) { return a.Subject === s.id; }));
+      var study = Study.counts(s.id);
       return { id: s.id, code: s.code, name: s.name, status: s.status, attempts: stats.attempts,
-        avgPercent: stats.avgPercent, units: stats.units };
+        avgPercent: stats.avgPercent, units: stats.units, studyReads: study.reads, studyDownloads: study.downloads };
     });
 
     var daily = [];
